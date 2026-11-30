@@ -1,13 +1,19 @@
-import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.mjs";
+let pythonInitialization = null;
 
-let pyodideInstance = null;
+export function initPythonEngine() {
+  if (!pythonInitialization) {
+    pythonInitialization = createPythonEngine().catch(err => {
+      pythonInitialization = null;
+      throw err;
+    });
+  }
+  return pythonInitialization;
+}
 
-
-export async function initPythonEngine() {
-  if (pyodideInstance) return pyodideInstance;
-
+async function createPythonEngine() {
   console.log("🌀 Initializing Python Engine...");
-  pyodideInstance = await loadPyodide();
+  const { loadPyodide } = await import("https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.mjs");
+  const pyodideInstance = await loadPyodide();
 
   pyodideInstance.FS.mkdirTree('/python_engine/challenges');
 
@@ -49,7 +55,11 @@ export async function initPythonEngine() {
 export async function loadPythonChallenge(challengeId, seed) {
   const py = await initPythonEngine();
   const rawJson = py.runPython(`pyodide_bridge.get_challenge_payload("${challengeId}", ${seed})`);
-  return JSON.parse(rawJson);
+  const res = JSON.parse(rawJson);
+  if (res.error) {
+    throw new Error(res.error);
+  }
+  return res.result;
 }
 
 export async function submitPythonChallenge(challengeId, seed, submissionString) {

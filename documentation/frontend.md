@@ -1,0 +1,45 @@
+# The browser application
+
+The frontend is what a learner sees: the menu, lessons, exercises, and the circuit sandbox. It runs in the browser without a separate frontend build system. Most of its pages live in [`frontend/app/`](../frontend/app/); the actual cryptographic simulations and challenges come from the two engines described in the other guides.
+
+## What happens when someone opens the site
+
+[`index.html`](../frontend/app/index.html) provides the initial page and loads [`main.js`](../frontend/app/main.js). The latter starts the circuit engine and Rust challenge engine together. These are Rust programs built for the browser using WebAssembly.
+
+The sandbox becomes available as soon as the circuit engine is ready; lessons become available once both Rust engines have started. The menu reports an error if a core engine fails, but a working circuit engine still allows access to the sandbox if the challenge engine fails.
+
+Python challenges start a browser-based Python environment called Pyodide only when first needed, so its download and initialization do not delay the menu or other lessons. The first Python challenge may show a loading message while it starts. Pyodide is downloaded from a CDN and loads its challenge files from paths starting at the site's root, so offline use and hosting under a subdirectory need additional work. Concurrent Python requests share the same initialization; if setup fails, a later request can retry. A failed module download may require a page reload.
+
+The RSA practice page currently requests a Python challenge that is not present in the registry. It reports the error rather than substituting a local answer check.
+
+Once the engines have started, [`exercises.js`](../frontend/app/exercises.js) collects the available lesson groups. [`chapter-engine.js`](../frontend/app/chapter-engine.js) builds the menu and creates each lesson screen when it is first opened. This separation lets lesson authors focus mostly on content while the chapter engine supplies the common navigation and layout.
+
+## How a lesson works
+
+Lessons are grouped by subject under [`chapters/`](../frontend/app/chapters/). A subject's `index.js` gathers its pages in the order they should appear. For example, the [Caesar index](../frontend/app/chapters/caesar/index.js) combines a theory page, practice page, and challenge page. `exercises.js` combines those subject groups into the full course.
+
+Each page describes a sequence of blocks: text, formulas, tables, media, exercises, or custom interactive content. The chapter engine turns those descriptions into a screen. Simple exercises can check a learner's answer directly; [`exercise-kit.js`](../frontend/app/exercise-kit.js) contains shared helpers for interpreting answers and showing feedback.
+
+More involved exercises can use a custom block and connect it to a challenge. For example, the [Caesar challenge page](../frontend/app/chapters/caesar/ctf.js) asks the Rust challenge engine for a generated puzzle and sends the learner's answer back for checking. Other pages use [`python-engine.js`](../frontend/app/python-engine.js) to talk to Python challenges. See [the challenge guide](challenge-engine.md) for how those two paths work.
+
+## Where to make changes
+
+- **Change an existing lesson or answer check:** start with the relevant subject under `chapters/`. Its `index.js` points to the pages learners see.
+- **Add a page to an existing subject:** follow a neighboring page, add the new page to that subject's `index.js`, and give it a distinct ID. Open it in the application to check its content and navigation.
+- **Add a new subject:** create its page modules and an `index.js` that collects them, then register that group in `exercises.js`. The chapter engine handles the shared list and page layout.
+- **Change a layout or add a new kind of block:** work in `chapter-engine.js`; changes there can affect every lesson. For reusable answer handling or feedback, look at `exercise-kit.js`.
+- **Add an interactive challenge:** implement or reuse a challenge in the appropriate engine, rebuild its browser files, and connect a lesson to it. A simple answer check can live in an exercise block; interactions that wait for Python or other asynchronous work need their own interface, such as a custom block.
+
+[`author.html`](../frontend/app/author.html) can preview lesson layouts and export a starting point. Its export uses JSON, which cannot retain functions: restore answer checks and other interactive callbacks in the resulting module before using it as a working lesson.
+
+Custom blocks are initialized before the page's own mounting work finishes, and the chapter engine does not wait for asynchronous mounting. If a block needs elements to exist when it starts, include them in its initial HTML or explicitly arrange the work so they exist first.
+
+## The sandbox
+
+The sandbox is a separate interactive editor where learners connect operations into circuits. [`sandbox.js`](../frontend/app/sandbox.js) manages the visible nodes and wires and asks the circuit engine to calculate results. [`inspector.js`](../frontend/app/inspector.js) displays and changes port values, while [`logger.js`](../frontend/app/logger.js) displays activity. To add an operation learners can drag into the sandbox, both the engine and the browser interface need changes; [the circuit guide](crypto-engine.md) explains the path.
+
+Removing a node or wire from the visible editor currently does not remove it from the underlying browser-side circuit. Keep this mismatch in mind when changing or testing sandbox behavior.
+
+## Checking changes
+
+There is no frontend JavaScript unit-test suite. [`tools/test_server.py`](../tools/test_server.py) checks core startup, sandbox access after a challenge-engine failure, and deferred Python initialization using a simulated Python runtime; it does not exercise every lesson or sandbox interaction. See [the tooling guide](tools.md) for how to run it. For lesson changes, also open the affected pages and try their interactions manually.

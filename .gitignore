@@ -6,3 +6,4 @@ frontend/app/chapters/challenges_pkg/
 frontend/app/chapters/python_engine/
 __pycache__/
 *.pyc
+local/

@@ -133,23 +133,8 @@ export const rsaPracticeChapter = {
             fbEl.className = result.correct ? 'ex-feedback success' : 'ex-feedback error';
           });
         } catch (err) {
-          pEl.textContent = '19';
-          qEl.textContent = '23';
-          eEl.textContent = '7';
-          loadingEl.style.display = 'none';
-          contentEl.style.display = 'block';
-
-          btnEl.addEventListener('click', () => {
-            const val = parseInt(inputEl.value, 10);
-            fbEl.style.display = 'block';
-            if (val === 283) {
-              fbEl.className = 'ex-feedback success';
-              fbEl.textContent = '🎉 Correct! 7⁻¹ mod 396 = 283 (via Extended Euclidean Algorithm).';
-            } else {
-              fbEl.className = 'ex-feedback error';
-              fbEl.textContent = '❌ Incorrect. Hint: Compute inverse of 7 mod (18 * 22).';
-            }
-          });
+          loadingEl.textContent = `❌ Error initializing Python challenge: ${err.message}`;
+          loadingEl.style.color = '#ff4d4d';
         }
       }
     }

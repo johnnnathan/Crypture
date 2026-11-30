@@ -1,12 +1,12 @@
 // main.js — App bootstrap & screen router
 import initCryptoEngine, { CircuitWasm } from './crypto_engine_pkg/crypto_engine.js';
 import initChallengeEngine from './chapters/challenges_pkg/challenge_engine.js';
-import { initPythonEngine } from './python-engine.js'; // 👈 1. Import Python Engine
 import { Sandbox } from './sandbox.js';
 import { initExercises } from './exercises.js';
 
 let circuit = null;
 let sandbox = null;
+let exercisesReady = false;
 
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -20,25 +20,19 @@ async function initEngine() {
   try {
     statusText.textContent = 'booting engines...';
 
-    // 👈 2. Concurrently boot ALL THREE engines (Rust Crypto, Rust Challenge, Python Pyodide)
-    await Promise.all([
-      initCryptoEngine(),
-      initChallengeEngine(),
-      initPythonEngine()
-    ]);
+    const cryptoReady = initCryptoEngine().then(() => {
+      circuit = new CircuitWasm('CryptureEngine');
+      document.getElementById('btn-open-sandbox').style.opacity = '1';
+      document.getElementById('btn-open-sandbox').style.pointerEvents = 'auto';
+    });
 
-    circuit = new CircuitWasm('CryptureEngine');
-    statusLed.classList.add('ready');
-    statusText.textContent = 'engines ready';
-
-    // Unlock nav cards
-    document.getElementById('btn-open-sandbox').style.opacity       = '1';
-    document.getElementById('btn-open-sandbox').style.pointerEvents = 'auto';
-    document.getElementById('btn-open-exercises').style.opacity     = '1';
-    document.getElementById('btn-open-exercises').style.pointerEvents = 'auto';
-
-    // Boot exercises — each gets its own CircuitWasm instance internally
+    await Promise.all([cryptoReady, initChallengeEngine()]);
     initExercises(CircuitWasm);
+    exercisesReady = true;
+    document.getElementById('btn-open-exercises').style.opacity = '1';
+    document.getElementById('btn-open-exercises').style.pointerEvents = 'auto';
+    statusLed.classList.add('ready');
+    statusText.textContent = 'core engines ready';
   } catch (err) {
     statusLed.classList.add('error');
     statusText.textContent = 'engine failed — ' + err.message;
@@ -113,6 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('btn-open-exercises').addEventListener('click', () => {
+    if (!exercisesReady) return;
     showScreen('screen-exercises');
   });
 

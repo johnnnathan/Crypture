@@ -85,6 +85,7 @@
 .menu-card.card-primary { border-color: var(--accent-dim); }
 .menu-card.card-primary:hover { border-color: var(--accent); box-shadow: 0 0 24px var(--accent-glow); }
 .menu-card.card-secondary { cursor: default; opacity: 0.55; }
+#btn-open-sandbox, #btn-open-exercises { opacity: 0.5; pointer-events: none; }
 
 .card-accent-line { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); }
 .card-inner { padding: 24px; display: flex; flex-direction: column; gap: 12px; }
