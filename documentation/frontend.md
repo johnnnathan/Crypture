@@ -42,4 +42,4 @@ Removing a node or wire from the visible editor currently does not remove it fro
 
 ## Checking changes
 
-There is no frontend JavaScript unit-test suite. [`tools/test_server.py`](../tools/test_server.py) checks core startup, sandbox access after a challenge-engine failure, and deferred Python initialization using a simulated Python runtime; it does not exercise every lesson or sandbox interaction. See [the tooling guide](tools.md) for how to run it. For lesson changes, also open the affected pages and try their interactions manually.
+There is no frontend JavaScript unit-test suite. [`tools/test_server.py`](../tools/test_server.py) checks core startup, deferred Python initialization using a simulated runtime, and chapter layouts on narrow screens; it does not exercise every lesson or sandbox interaction. See [the tooling guide](tools.md) for how to run it. For lesson changes, also open the affected pages and try their interactions manually.

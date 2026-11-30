@@ -75,6 +75,8 @@
   padding: 4px 8px;
   border-radius: 3px;
   width: 95px;
+  max-width: 100%;
+  min-width: 0;
   outline: none;
 }
 
@@ -131,4 +133,9 @@
   font-size: 11px;
   font-family: var(--font-mono, monospace);
   color: var(--text-dim, #64748b);
+}
+
+@media (max-width: 700px) {
+  .ex-live-grid { flex-wrap: wrap; gap: 20px; }
+  .ex-live-inputs { min-width: 0; max-width: 100%; }
 }

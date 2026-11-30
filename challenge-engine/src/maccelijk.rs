@@ -1,7 +1,7 @@
 use serde::{Serialize, Deserialize};
 use wasm_bindgen::prelude::*;
 use sha2::{Sha256, Digest};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, Mac, KeyInit};
 use crate::traits::{Challenge, ValidationResult};
 
 type HmacSha256 = Hmac<Sha256>;

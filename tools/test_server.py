@@ -126,6 +126,80 @@ class TestEngineInitialization(unittest.TestCase):
 
             browser.close()
 
+
+class TestChapterLayout(unittest.TestCase):
+
+    def test_chapters_fit_narrow_screens_and_challenge_feedback_is_visible(self):
+        mock_pyodide = """
+            export async function loadPyodide() {
+                return {
+                    FS: { mkdirTree() {}, writeFile() {} },
+                    globals: { set() {} },
+                    async runPythonAsync() {},
+                    runPython(code) {
+                        if (code.includes('rsa-private-key-challenge')) {
+                            return JSON.stringify({error: 'Unknown challenge'});
+                        }
+                        if (code.includes('get_challenge_payload')) {
+                            return JSON.stringify({result: {iv_hex: '00'.repeat(16),
+                                                           ciphertext: '11'.repeat(16)}});
+                        }
+                        return JSON.stringify({result: true});
+                    }
+                };
+            }
+        """
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 320, "height": 720})
+            page.route("**/config.js", lambda route: route.fulfill(
+                status=200, content_type="application/javascript",
+                body="window.APP_CONFIG = { DEBUG: true };"))
+            page.route("**/pyodide/v0.25.0/full/pyodide.mjs", lambda route: route.fulfill(
+                status=200, content_type="application/javascript", body=mock_pyodide))
+            page.goto(BASE_URL)
+            page.wait_for_selector("#wasm-status-text:has-text('core engines ready')")
+            page.locator("#btn-open-exercises").click()
+
+            for width in (320, 390):
+                page.set_viewport_size({"width": width, "height": 720})
+                results = page.evaluate("""() => [...document.querySelectorAll('.folder-item')]
+                    .map(item => {
+                        item.click();
+                        const screen = document.getElementById('screen-ch-' + item.dataset.chapterId);
+                        if (!screen) return {id: item.dataset.chapterId, missing: true};
+                        const panel = screen.querySelector('.ex-page');
+                        const nav = screen.querySelector('.topbar');
+                        const clipped = [...panel.querySelectorAll('.ex-exercise, .pulc-terminal-wrap')]
+                            .some(el => getComputedStyle(el).overflowX === 'hidden' &&
+                                        el.scrollWidth > el.clientWidth + 4);
+                        return {id: item.dataset.chapterId,
+                                overflow: panel.scrollWidth - panel.clientWidth,
+                                navOverflow: nav.scrollWidth - nav.clientWidth,
+                                clipped};
+                    })""")
+                self.assertGreater(len(results), 20)
+                self.assertEqual([result for result in results if result.get("missing")
+                                  or result.get("overflow", 0) > 1
+                                  or result.get("navOverflow", 0) > 1
+                                  or result.get("clipped")], [], f"Viewport {width}px")
+
+            page.evaluate("document.querySelector('[data-chapter-id=\"sha1-collision-extension\"]').click()")
+            self.assertTrue(page.locator("#collision-materials .ex-data-block").evaluate(
+                "el => el.scrollWidth <= el.clientWidth + 1"))
+            self.assertEqual(page.locator("#collision-materials code").first.evaluate(
+                "el => getComputedStyle(el).wordBreak"), "break-all")
+
+            page.evaluate("document.querySelector('[data-chapter-id=\"aes-padding-oracle\"]').click()")
+            page.locator("#oracle-content").wait_for(state="visible", timeout=30000)
+            page.locator("#screen-ch-aes-padding-oracle #btn-query-oracle").click()
+            feedback = page.locator("#oracle-feedback.success")
+            feedback.wait_for(state="visible")
+            self.assertIn("VALID PADDING", feedback.inner_text())
+            self.assertEqual(feedback.evaluate("el => getComputedStyle(el).borderTopWidth"), "1px")
+            browser.close()
+
+
 if __name__ == "__main__":
     unittest.main()
 

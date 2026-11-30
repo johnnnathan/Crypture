@@ -119,7 +119,7 @@ export const aesMaccelijkLab = {
         </div>
       `,
       init: async (container) => {
-        const seed = 1337;
+        const seed = 1337n;
 
         const msgEl = container.querySelector('#vfy-msg-input');
         const tagEl = container.querySelector('#vfy-tag-input');
