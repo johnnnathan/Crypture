@@ -36,10 +36,18 @@ Custom blocks are initialized before the page's own mounting work finishes, and 
 
 ## The sandbox
 
-The sandbox is a separate interactive editor where learners connect operations into circuits. [`sandbox.js`](../frontend/app/sandbox.js) manages the visible nodes and wires and asks the circuit engine to calculate results. [`inspector.js`](../frontend/app/inspector.js) displays and changes port values, while [`logger.js`](../frontend/app/logger.js) displays activity. To add an operation learners can drag into the sandbox, both the engine and the browser interface need changes; [the circuit guide](crypto-engine.md) explains the path.
+The sandbox is a separate interactive editor where learners connect operations into circuits. Learners can click a palette item to add it or drag it onto the canvas. [`sandbox.js`](../frontend/app/sandbox.js) manages the visible nodes and wires and asks the circuit engine to calculate results. [`inspector.js`](../frontend/app/inspector.js) displays and changes port values, while [`logger.js`](../frontend/app/logger.js) displays activity. To add an operation to the sandbox, both the engine and the browser interface need changes; [the circuit guide](crypto-engine.md) explains the path.
 
-Removing a node or wire from the visible editor currently does not remove it from the underlying browser-side circuit. Keep this mismatch in mind when changing or testing sandbox behavior.
+The Data Input node accepts 1 to 8191 bytes as hexadecimal, binary, octal, decimal bytes, UTF-8 text, or Base64 in its inspector. The value determines its output width. Set the size of logic gates and bit or byte operations in the palette before adding them. Shift and rotation nodes read their bit count from a two-byte big-endian input. Wires require ports of the same width, and changing a connected value to an incompatible size is rejected rather than disconnecting the wire. The [operation inventory](circuit-operations.md) lists lesson concepts and what the sandbox currently provides.
+
+The palette's hash section lets learners set a message length, SHAKE output length, and HMAC key length before adding a node. A zero-byte message or key is represented by an empty port. The settings do not resize nodes that have already been added.
+
+The classical text cipher section offers Caesar and Vigenere encryption and decryption for demonstration. Choose the message length and shift or alphabetic key before adding a node. These operations change ASCII letters, preserve case and other bytes, and are not suitable for protecting data.
+
+The symmetric cipher section adds AES, DES, double DES, and AES-GCM nodes. Choose the cipher, direction, plaintext size, and relevant mode settings before adding one; GCM also uses an associated-data size. Keys, IVs, nonces, and tags are separate ports. Decryption failures appear in the inspector and prevent affected results from being passed down the circuit. The [operation inventory](circuit-operations.md) explains size and padding requirements and the educational-only options.
+
+Removing a node or wire, or clearing the canvas, also updates the underlying circuit. Removing a node removes its attached wires.
 
 ## Checking changes
 
-There is no frontend JavaScript unit-test suite. [`tools/test_server.py`](../tools/test_server.py) checks core startup, deferred Python initialization using a simulated runtime, and chapter layouts on narrow screens; it does not exercise every lesson or sandbox interaction. See [the tooling guide](tools.md) for how to run it. For lesson changes, also open the affected pages and try their interactions manually.
+There is no frontend JavaScript unit-test suite. [`tools/test_server.py`](../tools/test_server.py) checks core startup, deferred Python initialization using a simulated runtime, chapter layouts on narrow screens, and sandbox deletion; it does not exercise every lesson or sandbox interaction. See [the tooling guide](tools.md) for how to run it. For lesson changes, also open the affected pages and try their interactions manually.

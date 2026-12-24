@@ -93,8 +93,8 @@
      SCREEN: SANDBOX
 ═══════════════════════════════════════════════ -->
 <div id="screen-sandbox" class="screen">
-  <nav class="topbar">
-    <button class="tb-back" id="btn-back-to-menu">
+  <nav class="topbar" aria-label="Sandbox controls">
+    <button class="tb-back" id="btn-back-to-menu" title="Return to main menu">
       <svg width="14" height="14" viewBox="0 0 14 14"><path d="M9 2L4 7l5 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Menu
     </button>
@@ -102,49 +102,146 @@
     <div class="tb-title">Circuit Sandbox</div>
     <div class="tb-divider"></div>
     <div class="tb-actions">
-      <button class="tb-btn" id="btn-randomize">
+      <button class="tb-btn" id="btn-randomize" title="Randomize unconnected input ports">
         <svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 5h3L2 2l4 4-4 4 2-3H1V5zm10 2H8l2 3-4-4 4-4-2 3h3v2z" fill="currentColor"/></svg>
         Randomize
       </button>
-      <button class="tb-btn accent" id="btn-step">
+      <button class="tb-btn accent" id="btn-step" title="Evaluate one circuit step">
         <svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 2l7 4-7 4V2z" fill="currentColor"/></svg>
         Step
       </button>
-      <button class="tb-btn" id="btn-run-all">
+      <button class="tb-btn" id="btn-run-all" title="Run 3 evaluation rounds">
         <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 2l4 4-4 4V2zm5 0l4 4-4 4V2z" fill="currentColor"/></svg>
         Run All
       </button>
       <div class="tb-divider"></div>
-      <button class="tb-btn" id="btn-clear-circuit">Clear</button>
-      <button class="tb-btn" id="btn-view-json">JSON</button>
+      <button class="tb-btn danger" id="btn-clear-circuit" title="Clear all nodes and wires">Clear</button>
+      <button class="tb-btn" id="btn-view-json" title="Inspect raw circuit JSON">JSON</button>
     </div>
     <div class="tb-spacer"></div>
-    <div class="tb-step-info">Step <span id="tb-step-count">0</span></div>
+    <div class="tb-step-info" aria-live="polite">Step <span id="tb-step-count">0</span></div>
   </nav>
   <div class="sandbox-layout">
     <aside class="panel-left">
       <div class="panel-section">
         <div class="panel-section-label">Node Palette</div>
-        <div class="palette-hint">Drag onto canvas to place</div>
-        <div class="palette-node" draggable="true" data-op="Xor" data-width="8"><div class="pn-color xor"></div><div class="pn-info"><div class="pn-name">XOR Gate</div><div class="pn-meta">2 in → 1 out · bitwise</div></div></div>
-        <div class="palette-node" draggable="true" data-op="SBox" data-width="8"><div class="pn-color sbox"></div><div class="pn-info"><div class="pn-name">S-Box</div><div class="pn-meta">8-bit substitution table</div></div></div>
-        <div class="palette-node" draggable="true" data-op="Caesar" data-width="8"><div class="pn-color caesar"></div><div class="pn-info"><div class="pn-name">Caesar Shift</div><div class="pn-meta">data + key shift mod 256</div></div></div>
-        <div class="palette-node" draggable="true" data-op="Vigenere" data-width="8"><div class="pn-color vigenere"></div><div class="pn-info"><div class="pn-name">Vigenere</div><div class="pn-meta">polyalphabetic · 3 in</div></div></div>
+        <div class="palette-hint">Click to add or drag onto the canvas</div>
+        <div class="gate-width-setting">
+          <label for="gate-width">Logic and byte operation size (bytes)</label>
+          <input id="gate-width" type="number" min="1" max="8191" step="1" value="1" />
+          <div class="inspector-error" id="gate-width-error" aria-live="polite"></div>
+        </div>
+        <div class="palette-grid">
+          <button type="button" class="palette-node" draggable="true" data-op="Input" data-width="8"><div class="pn-color input"></div><div class="pn-info"><div class="pn-name">Data Input</div><div class="pn-meta">Enter text or bytes</div></div></button>
+          <button type="button" class="palette-node" draggable="true" data-op="Xor" data-width="8"><div class="pn-color xor"></div><div class="pn-info"><div class="pn-name">XOR Gate</div><div class="pn-meta">2 in → 1 out · bitwise</div></div></button>
+          <button type="button" class="palette-node" draggable="true" data-op="And" data-width="8"><div class="pn-color xor"></div><div class="pn-info"><div class="pn-name">AND Gate</div><div class="pn-meta">2 in → 1 out · bitwise</div></div></button>
+          <button type="button" class="palette-node" draggable="true" data-op="Or" data-width="8"><div class="pn-color xor"></div><div class="pn-info"><div class="pn-name">OR Gate</div><div class="pn-meta">2 in → 1 out · bitwise</div></div></button>
+          <button type="button" class="palette-node" draggable="true" data-op="Not" data-width="8"><div class="pn-color xor"></div><div class="pn-info"><div class="pn-name">NOT Gate</div><div class="pn-meta">1 in → 1 out · bitwise</div></div></button>
+          <button type="button" class="palette-node" draggable="true" data-op="SBox" data-width="8"><div class="pn-color sbox"></div><div class="pn-info"><div class="pn-name">S-Box</div><div class="pn-meta">8-bit substitution table</div></div></button>
+          <button type="button" class="palette-node" draggable="true" data-op="Caesar" data-width="8"><div class="pn-color caesar"></div><div class="pn-info"><div class="pn-name">Caesar Shift</div><div class="pn-meta">data + key shift mod 256</div></div></button>
+          <button type="button" class="palette-node" draggable="true" data-op="Vigenere" data-width="8"><div class="pn-color vigenere"></div><div class="pn-info"><div class="pn-name">Vigenere</div><div class="pn-meta">polyalphabetic · 3 in</div></div></button>
+        </div>
+        <details class="byte-palette">
+          <summary>Bit &amp; byte operations</summary>
+          <div class="palette-grid">
+            <button type="button" class="palette-node" draggable="true" data-op="Add"><div class="pn-color xor"></div><div class="pn-info"><div class="pn-name">Modular addition</div><div class="pn-meta">Big-endian · wraps at width</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="Concat"><div class="pn-color xor"></div><div class="pn-info"><div class="pn-name">Concatenate</div><div class="pn-meta">Equal-size inputs · A then B</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="ShiftLeft"><div class="pn-color xor"></div><div class="pn-info"><div class="pn-name">Shift left</div><div class="pn-meta">Big-endian bit count</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="ShiftRight"><div class="pn-color xor"></div><div class="pn-info"><div class="pn-name">Shift right</div><div class="pn-meta">Big-endian bit count</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="RotateLeft"><div class="pn-color xor"></div><div class="pn-info"><div class="pn-name">Rotate left</div><div class="pn-meta">Big-endian bit count</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="RotateRight"><div class="pn-color xor"></div><div class="pn-info"><div class="pn-name">Rotate right</div><div class="pn-meta">Big-endian bit count</div></div></button>
+          </div>
+        </details>
+        <details class="byte-palette">
+          <summary>Classical text ciphers</summary>
+          <div class="hash-settings">
+            <div>Educational only. Settings apply to new nodes.</div>
+            <label for="classical-message-bytes">Message size (bytes)</label>
+            <input id="classical-message-bytes" type="number" min="0" max="8191" step="1" value="12" />
+            <label for="classical-direction">Direction</label>
+            <select id="classical-direction"><option value="encrypt">Encrypt</option><option value="decrypt">Decrypt</option></select>
+            <label for="caesar-shift">Caesar shift (0-25)</label>
+            <input id="caesar-shift" type="number" min="0" max="25" step="1" value="3" />
+            <label for="vigenere-key">Vigenere key (letters only)</label>
+            <input id="vigenere-key" type="text" value="LEMON" />
+            <div class="inspector-error" id="classical-settings-error" aria-live="polite"></div>
+          </div>
+          <div class="palette-grid">
+            <button type="button" class="palette-node" draggable="true" data-op="CaesarText"><div class="pn-color caesar"></div><div class="pn-info"><div class="pn-name">Caesar cipher</div><div class="pn-meta">Alphabetic text · educational</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="VigenereText"><div class="pn-color vigenere"></div><div class="pn-info"><div class="pn-name">Vigenere cipher</div><div class="pn-meta">Alphabetic text · educational</div></div></button>
+          </div>
+        </details>
+        <details class="hash-palette">
+          <summary>Symmetric ciphers</summary>
+          <div class="hash-settings">
+            <div>Educational sandbox. Settings apply to new nodes. Never reuse a key and nonce with GCM.</div>
+            <label for="symmetric-algorithm">Cipher</label>
+            <select id="symmetric-algorithm">
+              <option value="Aes128">AES-128</option><option value="Aes192">AES-192</option><option value="Aes256">AES-256</option>
+              <option value="Des">DES (historical)</option><option value="DoubleDes">Double DES (historical)</option>
+            </select>
+            <label for="symmetric-direction">Direction</label>
+            <select id="symmetric-direction"><option value="encrypt">Encrypt</option><option value="decrypt">Decrypt</option></select>
+            <label for="symmetric-message-bytes">Plaintext size (bytes, including when decrypting)</label>
+            <input id="symmetric-message-bytes" type="number" min="0" max="8191" step="1" value="16" />
+            <label for="symmetric-mode">Block mode</label>
+            <select id="symmetric-mode"><option value="Ecb">ECB (educational)</option><option value="Cbc">CBC</option><option value="Ctr">CTR</option><option value="Pcbc">PCBC (educational)</option></select>
+            <label for="symmetric-padding">Block mode padding</label>
+            <select id="symmetric-padding"><option value="None">None</option><option value="Pkcs7">PKCS#7</option></select>
+            <label for="symmetric-aad-bytes">GCM associated-data size (bytes)</label>
+            <input id="symmetric-aad-bytes" type="number" min="0" max="8191" step="1" value="0" />
+            <div class="inspector-error" id="symmetric-settings-error" aria-live="polite"></div>
+          </div>
+          <div class="palette-grid">
+            <button type="button" class="palette-node" draggable="true" data-op="BlockCipher"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">Block cipher mode</div><div class="pn-meta">AES, DES, double DES</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="AesGcm"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">AES-GCM</div><div class="pn-meta">Authenticated encryption</div></div></button>
+          </div>
+        </details>
+        <details class="hash-palette">
+          <summary>Hashes &amp; authentication</summary>
+          <div class="hash-settings">
+            <div>Sizes apply to new nodes.</div>
+            <label for="hash-message-bytes">Message size (bytes)</label>
+            <input id="hash-message-bytes" type="number" min="0" max="8191" step="1" value="3" />
+            <label for="hash-output-bytes">SHAKE output size (bytes)</label>
+            <input id="hash-output-bytes" type="number" min="1" max="8191" step="1" value="32" />
+            <label for="hash-key-bytes">HMAC key size (bytes)</label>
+            <input id="hash-key-bytes" type="number" min="0" max="8191" step="1" value="3" />
+            <div class="inspector-error" id="hash-settings-error" aria-live="polite"></div>
+          </div>
+          <div class="palette-grid">
+            <button type="button" class="palette-node" draggable="true" data-op="Md5"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">MD5</div><div class="pn-meta">Historical · 16-byte digest</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="Sha1"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">SHA-1</div><div class="pn-meta">Historical · 20-byte digest</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="Sha256"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">SHA-256</div><div class="pn-meta">32-byte digest</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="Sha512"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">SHA-512</div><div class="pn-meta">64-byte digest</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="Sha3_224"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">SHA3-224</div><div class="pn-meta">28-byte digest</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="Sha3_256"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">SHA3-256</div><div class="pn-meta">32-byte digest</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="Sha3_384"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">SHA3-384</div><div class="pn-meta">48-byte digest</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="Sha3_512"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">SHA3-512</div><div class="pn-meta">64-byte digest</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="Shake128"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">SHAKE128</div><div class="pn-meta">Adjustable output</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="Shake256"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">SHAKE256</div><div class="pn-meta">Adjustable output</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="HmacSha256"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">HMAC-SHA-256</div><div class="pn-meta">Message + key · 32-byte tag</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="HmacSha256Verify"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">Verify HMAC-SHA-256</div><div class="pn-meta">Message + key + tag → 01 / 00</div></div></button>
+          </div>
+        </details>
       </div>
       <div class="panel-section">
         <div class="panel-section-label">Wire Mode</div>
-        <div class="wire-mode-hint" id="wire-mode-hint">Click a port to start wiring</div>
-        <button class="tb-btn full-width" id="btn-cancel-wire" style="display:none">Cancel Wire</button>
+        <div class="wire-status-box" id="wire-status-box">
+          <div class="wire-mode-hint" id="wire-mode-hint">Click an output port to start wiring</div>
+          <button class="tb-btn full-width" id="btn-cancel-wire" style="display:none">Cancel Wire (Esc)</button>
+        </div>
       </div>
       <div class="panel-section grow">
-        <div class="panel-section-label">Log</div>
+        <div class="panel-section-label">Activity Log</div>
         <div class="log-panel" id="log-panel"><div class="log-line info">Engine ready.</div></div>
       </div>
     </aside>
     <main class="canvas-area" id="canvas-area">
       <div class="canvas-empty-hint" id="canvas-empty-hint">
         <div class="ceh-icon">⬡</div>
-        <div class="ceh-text">Drag a node from the palette to begin</div>
+        <div class="ceh-text">Click or drag a node from the palette to begin</div>
+        <div class="ceh-sub">Connect output ports to input ports, then Step or Run All</div>
       </div>
       <svg id="wire-layer" class="wire-layer"></svg>
     </main>
