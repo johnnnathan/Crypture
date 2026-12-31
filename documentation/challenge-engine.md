@@ -26,7 +26,9 @@ The browser helpers do not all return results the same way: loading a challenge 
 
 These are educational challenges, not a secure way to keep answers secret. The default Python payload only removes the flag; other attributes must be excluded explicitly if a page does not need them. More importantly, both Python dispatch paths allow public methods such as the answer method to be called, and browser-side code is visible to the learner. Filtering a payload does not make validation trustworthy.
 
-The two padding-oracle examples are not interchangeable: the [Python version](../challenge-engine/python/challenges/padding_oracle.py) simulates CBC with XOR, while the [Rust version](../challenge-engine/src/aes_padding_oracle.rs) uses AES-CBC. Choose the implementation that matches the behavior the lesson is meant to teach.
+Two challenges exist in both languages, and the versions are not interchangeable. The padding-oracle lesson uses the [Rust version](../challenge-engine/src/aes_padding_oracle.rs), which runs real AES-CBC; the [Python version](../challenge-engine/python/challenges/padding_oracle.py) only simulates CBC with XOR. The MACcelijk lesson uses the [Rust version](../challenge-engine/src/maccelijk.rs), which follows the construction in the lesson with AES-128; the [Python version](../challenge-engine/python/challenges/maccelijk.py) computes an ordinary HMAC and no lesson uses it.
+
+The SHA-1 lesson uses the published SHAttered collision, stored in [`h_sha1_materials.rs`](../challenge-engine/src/h_sha1_materials.rs). Its bytes cannot be changed or regenerated: a test checks that both prefixes still have the same SHA-1 digest.
 
 ## Checking changes
 
@@ -36,4 +38,4 @@ Rust challenge tests are alongside the implementations, including tests for the 
 (cd challenge-engine && cargo test)
 ```
 
-The general `tools/test_engine.sh` script tests only the circuit engine, not these challenges. [`test_challenge.py`](../challenge-engine/python/challenges/test_challenge.py) is an example challenge, not an automated Python test suite. Browser tests cover startup, layout, and selected sandbox interactions, but not every lesson or a full real-Pyodide challenge flow. For either backend, also rebuild and try the relevant lesson.
+The general `tools/test_engine.sh` script tests only the circuit engine, not these challenges. [`test_challenge.py`](../challenge-engine/python/challenges/test_challenge.py) is an example challenge, not an automated Python test suite. The browser tests solve each challenge that has a flag, a forgery, or a collision to submit, using only what its page shows (for the DES key search, only submitting the flag is tested), so update `TestChallengeSolutions` when a puzzle changes. They do not run a real Pyodide challenge flow. For either backend, also rebuild and try the relevant lesson.
