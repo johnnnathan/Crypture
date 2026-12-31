@@ -168,7 +168,6 @@ export const ctrCtf = {
       title: 'Flag Submission',
       items: [
         {
-          num: '4.CTF',
           title: 'Recover the Plaintext Flag',
           bodyHtml: `
             <p class="ex-p">Recover the keystream from the encryption oracle output, decrypt the target memorandum, and enter the recovered flag string below.</p>

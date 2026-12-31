@@ -1,5 +1,5 @@
 import {
-  parseBinaryByte, parseHexByte, parseIntLoose, parseTextExact,
+  parseBinaryByte, parseHexByte, parseInteger, parseTextExact,
   showFeedback, clearFeedback,
 } from './exercise-kit.js';
 import { renderMath } from './math.js';
@@ -9,7 +9,7 @@ import { renderMath } from './math.js';
 const DEFAULT_PARSERS = {
   binary: parseBinaryByte,
   hex: parseHexByte,
-  number: parseIntLoose,
+  number: parseInteger,
   text: parseTextExact,
   choice: (v) => (v ? String(v).trim() : null),
   mc: (v) => (v ? String(v).trim() : null),
@@ -116,7 +116,7 @@ function renderCustomBlock(b) {
   return `<section class="ex-section">${title}${desc}${b.html || ''}</section>`;
 }
 
-function renderExerciseItem(chapter, blockIdx, item, idx) {
+function renderExerciseItem(chapter, blockIdx, item, idx, number) {
   const uid = `${chapter.id}-b${blockIdx}-e${idx}`;
   const dataRows = item.dataRows
     ? `<div class="ex-data-block">${item.dataRows.map(r =>
@@ -150,7 +150,7 @@ function renderExerciseItem(chapter, blockIdx, item, idx) {
 
     inputHtml = `<div class="ex-input-row">
       <span class="ex-input-label">${parseInlineMarkdown(item.inputLabel || 'Answer =')}</span>
-      <input id="${uid}-input" class="${cls}" type="text" placeholder="${esc(item.input.placeholder || '')}" maxlength="${item.input.maxlength || 32}"${widthStyle} />
+      <input id="${uid}-input" class="${cls}" type="text" placeholder="${esc(item.input.placeholder || '')}" maxlength="${item.input.maxlength || 256}"${widthStyle} />
       <button id="${uid}-btn" class="ex-btn btn-check">Check</button>
       ${rerollBtn}
     </div>`;
@@ -161,7 +161,7 @@ function renderExerciseItem(chapter, blockIdx, item, idx) {
     : parseInlineMarkdown(item.bodyHtml || '');
 
   return `<div class="ex-exercise" id="${uid}-card">
-    <div class="ex-ex-num">${item.num}</div>
+    <div class="ex-ex-num">${item.num || number}</div>
     <div class="ex-ex-body">
       <div class="ex-ex-title">${parseInlineMarkdown(item.title)}</div>
       <div class="ex-body-target">${bodyContent}</div>
@@ -174,7 +174,10 @@ function renderExerciseItem(chapter, blockIdx, item, idx) {
 }
 
 function renderExerciseGroupBlock(chapter, blockIdx, b) {
-  const items = (b.items || []).map((item, idx) => renderExerciseItem(chapter, blockIdx, item, idx)).join('');
+  // Exercises are numbered through the whole lesson, across its groups.
+  const before = chapter.blocks.slice(0, blockIdx)
+    .reduce((count, block) => count + (block.kind === 'exerciseGroup' ? (block.items || []).length : 0), 0);
+  const items = (b.items || []).map((item, idx) => renderExerciseItem(chapter, blockIdx, item, idx, before + idx + 1)).join('');
   return `<section class="ex-section ex-exercises-block">
     <h3 class="ex-h3">${parseInlineMarkdown(b.title)}</h3>
     ${items}
@@ -416,23 +419,21 @@ export function initChapterSystem({ chapters, listContainer, screenRoot, showScr
   }
 
   // Group chapters accurately by extracting the leading folder number
-  const folderGroups = {};
+  // A Map keeps the course order; an object would move the key "10" before "01".
+  const folderGroups = new Map();
   chapters.forEach((ch) => {
     // Splits "03.1" into "03", or keeps "03" as "03"
     const rawPrefix = String(ch.displayNum).split('.')[0];
     const folderKey = rawPrefix.padStart(2, '0'); 
 
-    if (!folderGroups[folderKey]) {
-      folderGroups[folderKey] = [];
-    }
-    folderGroups[folderKey].push(ch);
+    if (!folderGroups.has(folderKey)) folderGroups.set(folderKey, []);
+    folderGroups.get(folderKey).push(ch);
   });
 
   // Render Accordion List
   listContainer.innerHTML = '';
   
-  Object.keys(folderGroups).forEach(folderKey => {
-    const group = folderGroups[folderKey];
+  folderGroups.forEach((group, folderKey) => {
     const firstChapter = group[0];
     const theme = getTheme(firstChapter);
     const inlineStyles = `style="--card-color: ${theme.color}; --card-glow: ${theme.glow};"`;

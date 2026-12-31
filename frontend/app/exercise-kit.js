@@ -19,13 +19,13 @@ export function parseBinaryByte(str) {
 }
 
 export function parseDecByte(str) {
-  const v = parseInt(String(str).trim(), 10);
-  return (!isNaN(v) && v >= 0 && v <= 255) ? v : null;
+  const v = parseInteger(str);
+  return (v !== null && v >= 0 && v <= 255) ? v : null;
 }
 
-export function parseIntLoose(str) {
-  const v = parseInt(String(str).trim(), 10);
-  return isNaN(v) ? null : v;
+export function parseInteger(str) {
+  const clean = String(str).trim();
+  return /^[+-]?\d+$/.test(clean) ? parseInt(clean, 10) : null;
 }
 
 export function parseTextExact(str) {
@@ -62,6 +62,28 @@ export function clearFeedback(el) {
   if (!el) return;
   el.style.display = 'none';
   el.textContent = '';
+}
+
+// An exercise with a "Randomize Values" button. `generateData` returns
+// { bodyHtml, check, placeholder? }, where bodyHtml is wrapped in an
+// `.ex-ex-body-content` element. All other fields are ordinary item fields.
+export function createDynamicExercise({ generateData, input = { type: 'number' }, ...item }) {
+  let data = generateData();
+
+  return {
+    ...item,
+    input: { ...input, placeholder: data.placeholder || input.placeholder },
+    renderBody: () => data.bodyHtml,
+    check: (val) => data.check(val),
+    reroll(card) {
+      const previous = data.bodyHtml;
+      // A small set of values repeats often; try again so the button visibly works.
+      for (let tries = 0; tries < 50 && data.bodyHtml === previous; tries++) data = generateData();
+      card.querySelector('.ex-ex-body-content').innerHTML = data.bodyHtml;
+      card.querySelector('input').value = '';
+      clearFeedback(card.querySelector('.ex-feedback'));
+    },
+  };
 }
 
 // A tiny scoped-query helper so chapter `init()` functions never

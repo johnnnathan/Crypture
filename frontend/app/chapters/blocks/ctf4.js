@@ -212,7 +212,6 @@ Notes:
       title: 'Flag Submission',
       items: [
         {
-          num: '3.KEY',
           title: 'Submit Recovered Flag',
 
           renderBody: () => `

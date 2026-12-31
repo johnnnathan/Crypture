@@ -1,36 +1,4 @@
-/**
- * Helper to construct a dynamic, re-rollable exercise item for hash practice
- */
-function createDynamicExercise({ num, title, generateData, hint, inputType = 'text', inputLabel }) {
-  let currentData = generateData();
-
-  return {
-    num,
-    title,
-    renderBody() {
-      return currentData.bodyHtml;
-    },
-    hint,
-    input: { type: inputType, placeholder: currentData.placeholder || '' },
-    inputLabel,
-    check: (val) => currentData.check(val),
-
-    reroll(cardContainer) {
-      currentData = generateData();
-      const bodyEl = cardContainer.querySelector('.ex-ex-body-content');
-      if (bodyEl) {
-        bodyEl.innerHTML = currentData.bodyHtml;
-      }
-      const inputEl = cardContainer.querySelector('input');
-      const feedbackEl = cardContainer.querySelector('.ex-feedback');
-      if (inputEl) inputEl.value = '';
-      if (feedbackEl) {
-        feedbackEl.className = 'ex-feedback';
-        feedbackEl.textContent = '';
-      }
-    }
-  };
-}
+import { createDynamicExercise } from '../../exercise-kit.js';
 
 export const hashPractice = {
   id: 'hash-practice',
@@ -65,7 +33,6 @@ export const hashPractice = {
       items: [
         // ── Question 1 ───────────────────────────────────────────────────
         {
-          num: '5.P1',
           title: 'Password Storage Security Property',
           bodyHtml: `
             <p class="ex-p">
@@ -100,7 +67,6 @@ export const hashPractice = {
 
         // ── Question 2 ───────────────────────────────────────────────────
         {
-          num: '5.P2',
           title: 'Collision Attack Search Complexity',
           bodyHtml: `
             <p class="ex-p">
@@ -135,7 +101,6 @@ export const hashPractice = {
 
         // ── Question 3 ───────────────────────────────────────────────────
         {
-          num: '5.P3',
           title: 'Targeted Document Forgery (Second Preimage)',
           bodyHtml: `
             <p class="ex-p">
@@ -158,7 +123,7 @@ export const hashPractice = {
             if (val === 'Second Preimage Resistance') {
               return {
                 correct: true,
-                message: 'Correct! Finding a new message M₂ that collides with a *specific, existing* message M₁ is a Second Preimage attack.'
+                message: 'Correct! Finding a new message M₂ that collides with a specific, existing message M₁ is a Second Preimage attack.'
               };
             }
             return {
@@ -170,7 +135,6 @@ export const hashPractice = {
 
         // ── Question 4 ───────────────────────────────────────────────────
         {
-          num: '5.P4',
           title: 'Length Extension Vulnerability',
           bodyHtml: `
             <p class="ex-p">
@@ -208,7 +172,6 @@ export const hashPractice = {
 
         // ── Question 5 ───────────────────────────────────────────────────
         {
-          num: '5.P5',
           title: 'The Avalanche Effect Property',
           bodyHtml: `
             <p class="ex-p">
@@ -260,18 +223,17 @@ export const hashPractice = {
       items: [
         // ── Question 6: Dynamic Rate Calculation ──────────────────────────
         createDynamicExercise({
-          num: '5.P6',
           title: 'Optimizing Bit Rate for Target Collision Security',
           hint: 'Collision security = min(c/2, n/2). Maximum rate r = b - c.',
           inputLabel: 'r =',
-          inputType: 'number',
           generateData: () => {
             // Pick a randomized state width b (e.g., 400, 800, 1600)
             const widths = [400, 800, 1600];
             const b = widths[Math.floor(Math.random() * widths.length)];
 
             // Target collision security level (s = c/2 = n/2)
-            const secLevels = [80, 128, 160, 224, 256];
+            // The capacity c = 2s must leave room for a positive rate.
+            const secLevels = [80, 128, 160, 224, 256].filter((level) => 2 * level < b);
             const s = secLevels[Math.floor(Math.random() * secLevels.length)];
 
             const c = 2 * s;
@@ -307,11 +269,11 @@ export const hashPractice = {
 
         // ── Question 7: Dynamic Second Preimage Bounds ────────────────────
         createDynamicExercise({
-          num: '5.P7',
           title: 'Maximum Theoretical Second Preimage Security',
           hint: 'Second preimage security = min(c/2, n). Max capacity is c = b - 1.',
           inputLabel: 'Security =',
-          inputType: 'number',
+          // The exact bound is half a bit, such as 199.5; rounding is accepted too.
+          parse: (raw) => (/^\s*\d+(\.\d+)?\s*$/.test(raw) ? parseFloat(raw) : null),
           generateData: () => {
             const widths = [200, 400, 800, 1600];
             const b = widths[Math.floor(Math.random() * widths.length)];
@@ -327,8 +289,7 @@ export const hashPractice = {
                   </p>
                 </div>`,
               check: (val) => {
-                const parsed = parseFloat(val);
-                if (parsed === maxSec || parsed === Math.floor(maxSec) || parsed === Math.ceil(maxSec)) {
+                if (val === maxSec || val === Math.floor(maxSec) || val === Math.ceil(maxSec)) {
                   return {
                     correct: true,
                     message: `Correct! With r ≥ 1, max capacity c = ${b} - 1 = ${maxC}. The bound min(c/2, n) yields at most ${maxSec} bits.`
@@ -345,11 +306,9 @@ export const hashPractice = {
 
         // ── Question 8: Dynamic Permutation Calls ─────────────────────────
         createDynamicExercise({
-          num: '5.P8',
           title: 'Total Permutation Calls (Absorbing + Squeezing)',
-          hint: 'Absorbing calls = ceil((|M| + 1) / r). Squeezing blocks = ceil(n / r).',
+          hint: 'Absorbing takes ⌈(|M| + 1) / r⌉ calls. The first r output bits can then be read without another call, so squeezing adds ⌈n / r⌉ - 1.',
           inputLabel: 'Total Calls =',
-          inputType: 'number',
           generateData: () => {
             const r = [64, 100, 128, 256][Math.floor(Math.random() * 4)];
             const msgBits = Math.floor(Math.random() * 800) + 500; // e.g. 500 - 1300 bits
@@ -358,12 +317,11 @@ export const hashPractice = {
             // Absorbing calls with 10*-padding:
             const absCalls = Math.ceil((msgBits + 1) / r);
             
-            // Squeezing calls: ceil(n / r)
+            // Output blocks: ceil(n / r)
             const squeezeBlocks = Math.ceil(n / r);
             
-            // Total evaluations can be calculated as absCalls + (squeezeBlocks - 1) or absCalls + squeezeBlocks
-            const ans1 = absCalls + Math.max(0, squeezeBlocks - 1);
-            const ans2 = absCalls + squeezeBlocks;
+            // The first output block is read straight after absorbing.
+            const total = absCalls + squeezeBlocks - 1;
 
             return {
               placeholder: 'Enter total permutation calls',
@@ -377,15 +335,15 @@ export const hashPractice = {
                 </div>`,
               check: (val) => {
                 const parsed = parseInt(val, 10);
-                if (parsed === ans1 || parsed === ans2) {
+                if (parsed === total) {
                   return {
                     correct: true,
-                    message: `Correct! Absorbing takes ⌈(${msgBits} + 1)/${r}⌉ = ${absCalls} calls. Squeezing ${n} bits at rate ${r} requires ${squeezeBlocks} output blocks.`
+                    message: `Correct! Absorbing takes ⌈(${msgBits} + 1)/${r}⌉ = ${absCalls} calls. The ${n}-bit digest needs ⌈${n}/${r}⌉ = ${squeezeBlocks} output blocks, and the first needs no extra call: ${absCalls} + ${squeezeBlocks - 1} = ${total}.`
                   };
                 }
                 return {
                   correct: false,
-                  message: `Incorrect. Absorbing calls: ⌈(${msgBits} + 1)/${r}⌉ = ${absCalls}. Squeezing calls: ⌈${n}/${r}⌉ = ${squeezeBlocks}.`
+                  message: `Incorrect. Absorbing calls: ⌈(${msgBits} + 1)/${r}⌉ = ${absCalls}. Output blocks: ⌈${n}/${r}⌉ = ${squeezeBlocks}, but the first one needs no extra call.`
                 };
               }
             };
@@ -394,7 +352,6 @@ export const hashPractice = {
 
         // ── Question 9: Dynamic Password Entropy ─────────────────────────
         {
-          num: '5.P9',
           title: 'Exhaustive Search Complexity for Short Passwords',
           bodyHtml: `
             <p class="ex-p">

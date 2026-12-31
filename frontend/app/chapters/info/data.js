@@ -5,7 +5,7 @@ export const dataFoundations = {
   num: '00',
   tag: 'Foundations',
   tagClass: 'foundations',
-  title: '00 — Data Representations & Encodings',
+  title: 'Data Representations & Encodings',
   desc: 'Understanding how raw information is represented in computer memory: Bits, Bytes, Binary, Hexadecimal, ASCII, and Base64.',
   concepts: ['Binary & Bits', 'Hexadecimal Notation', 'ASCII Encoding', 'Format Conversions'],
   topbarTitle: 'Chapter 00 — Data Foundations',
@@ -64,7 +64,7 @@ export const dataFoundations = {
       kind: 'text',
       heading: 'h2',
       title: 'Common Data Formats',
-      html: `<p class="ex-p">How the number<strong>'65'</strong> is viewed across different encodings:</p>`,
+      html: `<p class="ex-p">How the number <strong>65</strong> is viewed across different encodings:</p>`,
     },
     {
       kind: 'table',
@@ -104,7 +104,6 @@ export const dataFoundations = {
       title: 'Check Your Understanding',
       items: [
         {
-          num: '0.1',
           title: 'Hex to Binary Conversion',
           bodyHtml: `<p class="ex-p">Convert the hex byte <code>0x3F</code> into an 8-bit binary string.</p>`,
           hint: 'Convert each hex digit separately: 3 -> 0011, F -> 1111.',
@@ -115,7 +114,6 @@ export const dataFoundations = {
             : { correct: false, message: 'Incorrect. Remember: 3 in 4-bit binary is 0011, and F (15) is 1111.' },
         },
         {
-          num: '0.2',
           title: 'ASCII to Hex Encoding',
           bodyHtml: `<p class="ex-p">The ASCII character <code>'B'</code> has a decimal value of <code>66</code>. What is its representation in Hexadecimal?</p>`,
           input: { type: 'text', placeholder: '0x..' },
