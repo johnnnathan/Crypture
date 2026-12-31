@@ -20,6 +20,11 @@ const OP_META = {
   Vigenere: { label: 'Vigenere', colorClass: 'vigenere',inputs: ['Data','Key','Len'],   outputs: ['Out'] },
   CaesarText: { label: 'Caesar cipher', colorClass: 'caesar', inputs: ['Text'], outputs: ['Text'] },
   VigenereText: { label: 'Vigenere cipher', colorClass: 'vigenere', inputs: ['Text'], outputs: ['Text'] },
+  X25519Public: { label: 'X25519 public key', colorClass: 'hash', inputs: ['Private key'], outputs: ['Public key'] },
+  X25519Shared: { label: 'X25519 agreement', colorClass: 'hash', inputs: ['Private key', 'Peer public key'], outputs: ['Shared secret'] },
+  SchnorrPublic: { label: 'Schnorr public key', colorClass: 'hash', inputs: ['Private key'], outputs: ['Public key'] },
+  SchnorrSign: { label: 'Schnorr sign', colorClass: 'hash', inputs: ['Message', 'Private key'], outputs: ['Signature'] },
+  SchnorrVerify: { label: 'Schnorr verify', colorClass: 'hash', inputs: ['Message', 'Public key', 'Signature'], outputs: ['Valid'] },
 };
 
 const HASH_LABELS = {
@@ -73,6 +78,10 @@ export class Sandbox {
 
     this._wirePreview = null;   // SVG path for live preview
     this._nodeIdCounter = 0;
+    this._keyGenerationId = 0;
+    this._generatedRsaLengths = null;
+    this._generatedDsaLengths = null;
+    this._cancelKeyWorker = null;
 
     this._initPaletteDrag();
     this._initCanvasDrop();
@@ -120,6 +129,47 @@ export class Sandbox {
 
   _paletteOptions(el) {
     const op = el.dataset.op;
+    if (op === 'SchnorrSign' || op === 'SchnorrVerify' || op === 'Dsa') {
+      const errorEl = document.getElementById('public-key-settings-error');
+      const bytes = document.getElementById('signature-message-bytes').valueAsNumber;
+      const keyBytes = document.getElementById('dsa-key-bytes').valueAsNumber;
+      let error = '';
+      if (!Number.isInteger(bytes) || bytes < 0 || bytes > 8191) {
+        error = 'Signature message size must be a whole number from 0 to 8191 bytes.';
+      } else if (op === 'Dsa' && (!Number.isInteger(keyBytes) || keyBytes < 1 || keyBytes > 8191)) {
+        error = 'DSA DER key size must be a whole number from 1 to 8191 bytes.';
+      }
+      if (error) {
+        errorEl.textContent = error;
+        log(error, 'warn');
+        return null;
+      }
+      errorEl.textContent = '';
+      return { width: bytes * 8, parameters: op === 'Dsa' ? {
+        key_bytes: keyBytes, signature_bytes: Number(document.getElementById('dsa-signature-bytes').value),
+        verify: document.getElementById('dsa-direction').value === 'verify'
+      } : null };
+    }
+    if (op === 'RsaOaep') {
+      const errorEl = document.getElementById('public-key-settings-error');
+      const bytes = document.getElementById('rsa-message-bytes').valueAsNumber;
+      const keyBytes = document.getElementById('rsa-key-bytes').valueAsNumber;
+      const modulusBytes = Number(document.getElementById('rsa-modulus-bits').value) / 8;
+      let error = '';
+      if (!Number.isInteger(bytes) || bytes < 0 || bytes > modulusBytes - 66) {
+        error = `Plaintext size must be a whole number from 0 to ${modulusBytes - 66} bytes for this RSA key.`;
+      } else if (!Number.isInteger(keyBytes) || keyBytes < 1 || keyBytes > 8191) {
+        error = 'RSA DER key size must be a whole number from 1 to 8191 bytes.';
+      }
+      if (error) {
+        errorEl.textContent = error;
+        log(error, 'warn');
+        return null;
+      }
+      errorEl.textContent = '';
+      return { width: bytes * 8, parameters: { modulus_bytes: modulusBytes, key_bytes: keyBytes,
+        decrypt: document.getElementById('rsa-direction').value === 'decrypt' } };
+    }
     if (op === 'BlockCipher' || op === 'AesGcm') {
       const errorEl = document.getElementById('symmetric-settings-error');
       const bytes = document.getElementById('symmetric-message-bytes').valueAsNumber;
@@ -246,6 +296,13 @@ export class Sandbox {
     document.getElementById('btn-randomize').addEventListener('click', () => this.randomize());
     document.getElementById('btn-clear-circuit').addEventListener('click', () => this.clear());
     document.getElementById('btn-cancel-wire').addEventListener('click', () => this._cancelWiring());
+    document.getElementById('generate-rsa-keypair').addEventListener('click', () => this._generateKeypair('rsa'));
+    document.getElementById('generate-x25519-keypair').addEventListener('click', () => this._generateKeypair('x25519'));
+    document.getElementById('generate-schnorr-keypair').addEventListener('click', () => this._generateKeypair('schnorr'));
+    document.getElementById('generate-dsa-keypair').addEventListener('click', () => this._generateKeypair('dsa'));
+    document.getElementById('dsa-direction').addEventListener('change', () => this._setGeneratedDsaKeySize());
+    document.getElementById('rsa-direction').addEventListener('change', () => this._setGeneratedRsaKeySize());
+    document.getElementById('rsa-modulus-bits').addEventListener('change', () => this._setGeneratedRsaKeySize());
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && this.wiringFrom) this._cancelWiring();
     });
@@ -265,6 +322,109 @@ export class Sandbox {
         this._selectNode(null);
       }
     });
+  }
+
+  _setGeneratedRsaKeySize() {
+    const sizes = this._generatedRsaLengths;
+    if (!sizes || sizes.bits !== Number(document.getElementById('rsa-modulus-bits').value)) return;
+    const decrypt = document.getElementById('rsa-direction').value === 'decrypt';
+    document.getElementById('rsa-key-bytes').value = decrypt ? sizes.private : sizes.public;
+  }
+
+  _setGeneratedDsaKeySize() {
+    if (!this._generatedDsaLengths) return;
+    const verify = document.getElementById('dsa-direction').value === 'verify';
+    document.getElementById('dsa-key-bytes').value = verify
+      ? this._generatedDsaLengths.public : this._generatedDsaLengths.private;
+  }
+
+  _generateDsaInWorker() {
+    const worker = new Worker(new URL('./public-key-worker.js', import.meta.url), { type: 'module' });
+    return new Promise((resolve, reject) => {
+      const finish = (error, pair) => {
+        worker.terminate();
+        this._cancelKeyWorker = null;
+        if (error) reject(error); else resolve(pair);
+      };
+      this._cancelKeyWorker = () => finish(new Error('DSA key generation cancelled.'));
+      worker.onmessage = event => {
+        if (event.data.error) finish(new Error(event.data.error));
+        else finish(null, event.data.pair);
+      };
+      worker.onerror = event => finish(new Error(event.message || 'DSA key generation worker failed.'));
+      worker.onmessageerror = () => finish(new Error('Could not read the generated DSA keys.'));
+      worker.postMessage('generate-dsa');
+    });
+  }
+
+  async _generateKeypair(kind) {
+    const errorEl = document.getElementById('public-key-settings-error');
+    const statusEl = document.getElementById('public-key-status');
+    const buttons = [
+      document.getElementById('generate-rsa-keypair'),
+      document.getElementById('generate-x25519-keypair'),
+      document.getElementById('generate-schnorr-keypair'),
+      document.getElementById('generate-dsa-keypair')
+    ];
+    const generation = ++this._keyGenerationId;
+    const bits = Number(document.getElementById('rsa-modulus-bits').value);
+    const created = [];
+    buttons.forEach(button => { button.disabled = true; });
+    errorEl.textContent = '';
+    statusEl.textContent = kind === 'dsa' ? 'Generating DSA parameters and keys; this may take a while...' : 'Generating keys...';
+    try {
+      let privateKey, publicKey;
+      if (kind === 'rsa') {
+        if (!globalThis.crypto?.subtle) throw new Error('RSA key generation requires a secure browser context (HTTPS or localhost).');
+        const pair = await crypto.subtle.generateKey({
+          name: 'RSA-OAEP', modulusLength: bits, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256'
+        }, true, ['encrypt', 'decrypt']);
+        if (generation !== this._keyGenerationId) return;
+        const [privateDer, publicDer] = await Promise.all([
+          crypto.subtle.exportKey('pkcs8', pair.privateKey),
+          crypto.subtle.exportKey('spki', pair.publicKey)
+        ]);
+        privateKey = new Uint8Array(privateDer);
+        publicKey = new Uint8Array(publicDer);
+      } else {
+        const pair = kind === 'dsa' ? await this._generateDsaInWorker()
+          : kind === 'schnorr' ? this.circuit.generate_schnorr_keypair()
+          : this.circuit.generate_x25519_keypair();
+        [privateKey, publicKey] = pair.map(bytes => new Uint8Array(bytes));
+      }
+      if (generation !== this._keyGenerationId) return;
+      const label = { rsa: 'RSA', x25519: 'X25519', schnorr: 'Schnorr', dsa: 'DSA' }[kind];
+      for (const [name, data] of [['private', privateKey], ['public', publicKey]]) {
+        if (!data.length || data.length > 8191) throw new Error('Generated key exceeds the supported data-node size.');
+        const x = Math.max(0, (this.canvasEl.clientWidth - 180) / 2 + created.length * 24);
+        const id = this._placeNode('Input', 8, x, 32 + created.length * 120, null, `${label} ${name} key`);
+        if (id === undefined) throw new Error(`Could not add the ${name} key node.`);
+        created.push(id);
+        const node = JSON.parse(this.circuit.to_json()).nodes.find(item => item.id === id);
+        this.circuit.set_source_data(node.outputs[0], data);
+      }
+      if (kind === 'rsa') {
+        this._generatedRsaLengths = { bits, private: privateKey.length, public: publicKey.length };
+        this._setGeneratedRsaKeySize();
+      }
+      if (kind === 'dsa') {
+        this._generatedDsaLengths = { private: privateKey.length, public: publicKey.length };
+        document.getElementById('dsa-signature-bytes').value = '64';
+        this._setGeneratedDsaKeySize();
+      }
+      this._selectNode(created[1]);
+      statusEl.textContent = `${label} key pair added as data nodes.`;
+      log(`${label} key pair generated`, 'info');
+    } catch (error) {
+      if (generation !== this._keyGenerationId) return;
+      created.forEach(id => this._removeNode(id));
+      const message = String(error.message || error);
+      errorEl.textContent = message;
+      statusEl.textContent = '';
+      log(`Could not generate key pair: ${message}`, 'warn');
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
   }
 
   // ── Mouse move — wire preview ──────────────────────────────────────────────
@@ -288,9 +448,18 @@ export class Sandbox {
   }
 
   // ── Place node ────────────────────────────────────────────────────────────
-  _placeNode(opType, width, x, y, parameters = null) {
+  _placeNode(opType, width, x, y, parameters = null, customLabel = null) {
     const meta = opType === 'BlockCipher' || opType === 'AesGcm'
-      ? symmetricMeta(opType, parameters) : OP_META[opType];
+      ? symmetricMeta(opType, parameters)
+      : opType === 'RsaOaep'
+        ? { label: `RSA-OAEP ${parameters.decrypt ? 'decrypt' : 'encrypt'}`, colorClass: 'hash',
+          inputs: [parameters.decrypt ? 'Ciphertext' : 'Plaintext', parameters.decrypt ? 'Private key' : 'Public key'],
+          outputs: [parameters.decrypt ? 'Plaintext' : 'Ciphertext'] }
+        : opType === 'Dsa'
+          ? { label: `DSA ${parameters.verify ? 'verify' : 'sign'} (educational)`, colorClass: 'hash',
+            inputs: parameters.verify ? ['Message', 'Public key', 'Signature'] : ['Message', 'Private key'],
+            outputs: [parameters.verify ? 'Valid' : 'Signature'] }
+          : OP_META[opType];
     if (!meta) return;
 
     // Determine JS op argument
@@ -302,7 +471,7 @@ export class Sandbox {
     }
 
     const nodeIdx = this.nodes.length;
-    const name    = `${meta.label}_${++this._nodeIdCounter}`;
+    const name    = `${customLabel || meta.label}_${++this._nodeIdCounter}`;
     try {
       this.circuit.add_node(name, opArg, width);
     } catch (error) {
@@ -314,6 +483,8 @@ export class Sandbox {
         document.getElementById('classical-settings-error').textContent = message;
       } else if (opType === 'BlockCipher' || opType === 'AesGcm') {
         document.getElementById('symmetric-settings-error').textContent = message;
+      } else if (['RsaOaep', 'X25519Public', 'X25519Shared', 'SchnorrPublic', 'SchnorrSign', 'SchnorrVerify', 'Dsa'].includes(opType)) {
+        document.getElementById('public-key-settings-error').textContent = message;
       }
       return;
     }
@@ -792,6 +963,11 @@ export class Sandbox {
   }
 
   clear() {
+    this._keyGenerationId++;
+    if (this._cancelKeyWorker) this._cancelKeyWorker();
+    this._generatedRsaLengths = null;
+    this._generatedDsaLengths = null;
+    document.getElementById('public-key-status').textContent = '';
     this.nodes.forEach(n => this.circuit.remove_node(n.id));
     this.nodes.forEach(n => n.el.remove());
     this.wires.forEach(w => w.path.remove());

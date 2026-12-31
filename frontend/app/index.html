@@ -198,6 +198,45 @@
           </div>
         </details>
         <details class="hash-palette">
+          <summary>Public-key operations</summary>
+          <div class="hash-settings">
+            <div>For learning only. Generated private keys are visible in the circuit; do not use real keys.</div>
+            <label for="rsa-modulus-bits">RSA modulus size (bits)</label>
+            <select id="rsa-modulus-bits"><option value="2048">2048</option><option value="3072">3072</option><option value="4096">4096</option></select>
+            <button type="button" class="tb-btn" id="generate-rsa-keypair">Generate RSA key pair</button>
+            <button type="button" class="tb-btn" id="generate-x25519-keypair">Generate X25519 key pair</button>
+            <button type="button" class="tb-btn" id="generate-schnorr-keypair">Generate Schnorr key pair</button>
+            <button type="button" class="tb-btn" id="generate-dsa-keypair">Generate DSA key pair</button>
+            <label for="rsa-direction">RSA direction</label>
+            <select id="rsa-direction"><option value="encrypt">Encrypt</option><option value="decrypt">Decrypt</option></select>
+            <label for="rsa-message-bytes">RSA plaintext size (bytes, including when decrypting)</label>
+            <input id="rsa-message-bytes" type="number" min="0" max="446" step="1" value="16" />
+            <label for="rsa-key-bytes">RSA DER key size (bytes)</label>
+            <input id="rsa-key-bytes" type="number" min="1" max="8191" step="1" value="294" />
+            <div>RSA uses a public SPKI key for encryption and a private PKCS#8 key for decryption. Enter their exact DER byte length above.</div>
+            <label for="signature-message-bytes">Signature message size (bytes)</label>
+            <input id="signature-message-bytes" type="number" min="0" max="8191" step="1" value="3" />
+            <label for="dsa-direction">DSA operation</label>
+            <select id="dsa-direction"><option value="sign">Sign</option><option value="verify">Verify</option></select>
+            <label for="dsa-key-bytes">DSA DER key size (bytes)</label>
+            <input id="dsa-key-bytes" type="number" min="1" max="8191" step="1" value="1" />
+            <label for="dsa-signature-bytes">DSA signature size (bytes)</label>
+            <select id="dsa-signature-bytes"><option value="64">64</option><option value="56">56</option></select>
+            <div>DSA uses PKCS#8 private keys and SPKI public keys. Generating new parameters can take a while; clear the canvas to cancel.</div>
+            <div class="inspector-error" id="public-key-settings-error" aria-live="polite"></div>
+            <div id="public-key-status" aria-live="polite"></div>
+          </div>
+          <div class="palette-grid">
+            <button type="button" class="palette-node" draggable="true" data-op="RsaOaep"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">RSA-OAEP</div><div class="pn-meta">Encrypt or decrypt · SHA-256</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="X25519Public"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">X25519 public key</div><div class="pn-meta">Private key → public key</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="X25519Shared"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">X25519 agreement</div><div class="pn-meta">Private + peer public → shared secret</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="SchnorrPublic"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">Schnorr public key</div><div class="pn-meta">Private key → public key</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="SchnorrSign"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">Schnorr sign</div><div class="pn-meta">BIP-340 · secp256k1</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="SchnorrVerify"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">Schnorr verify</div><div class="pn-meta">BIP-340 · secp256k1</div></div></button>
+            <button type="button" class="palette-node" draggable="true" data-op="Dsa"><div class="pn-color hash"></div><div class="pn-info"><div class="pn-name">DSA (educational)</div><div class="pn-meta">Sign or verify · SHA-256</div></div></button>
+          </div>
+        </details>
+        <details class="hash-palette">
           <summary>Hashes &amp; authentication</summary>
           <div class="hash-settings">
             <div>Sizes apply to new nodes.</div>

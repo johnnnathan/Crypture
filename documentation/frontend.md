@@ -46,8 +46,10 @@ The classical text cipher section offers Caesar and Vigenere encryption and decr
 
 The symmetric cipher section adds AES, DES, double DES, and AES-GCM nodes. Choose the cipher, direction, plaintext size, and relevant mode settings before adding one; GCM also uses an associated-data size. Keys, IVs, nonces, and tags are separate ports. Decryption failures appear in the inspector and prevent affected results from being passed down the circuit. The [operation inventory](circuit-operations.md) explains size and padding requirements and the educational-only options.
 
+The public-key section provides RSA-OAEP, X25519, BIP-340 Schnorr, and DSA nodes. Generate a key pair to add private and public data nodes, or enter keys manually. RSA key generation uses the browser and requires HTTPS or localhost. DSA key generation runs separately so the page remains responsive; clearing the canvas cancels it. Set the message size before adding signature nodes and, for DSA, the exact key and signature sizes. Private keys are visible in the circuit, so use the sandbox only with demonstration keys.
+
 Removing a node or wire, or clearing the canvas, also updates the underlying circuit. Removing a node removes its attached wires.
 
 ## Checking changes
 
-There is no frontend JavaScript unit-test suite. [`tools/test_server.py`](../tools/test_server.py) checks core startup, deferred Python initialization using a simulated runtime, chapter layouts on narrow screens, and sandbox deletion; it does not exercise every lesson or sandbox interaction. See [the tooling guide](tools.md) for how to run it. For lesson changes, also open the affected pages and try their interactions manually.
+There is no frontend JavaScript unit-test suite. [`tools/test_server.py`](../tools/test_server.py) checks core startup, deferred Python initialization using a simulated runtime, chapter layouts, and sandbox interactions including public-key generation and encryption; it does not exercise every lesson or sandbox interaction. See [the tooling guide](tools.md) for how to run it. For lesson changes, also open the affected pages and try their interactions manually.

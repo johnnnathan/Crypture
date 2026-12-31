@@ -39,10 +39,41 @@ pub enum OpType {
     HmacSha256Verify { key_bytes: u16 },
     BlockCipher { algorithm: BlockCipherAlgorithm, mode: BlockMode, padding: PaddingMode, decrypt: bool },
     AesGcm { algorithm: AesGcmAlgorithm, aad_bytes: u16, decrypt: bool },
+    RsaOaep { modulus_bytes: u16, key_bytes: u16, decrypt: bool },
+    X25519Public,
+    X25519Shared,
+    SchnorrPublic,
+    SchnorrSign,
+    SchnorrVerify,
+    Dsa { key_bytes: u16, signature_bytes: u16, verify: bool },
 }
 impl OpType {
     pub fn validate_for_width(&self, base_width: u16) -> Result<(), String> {
         match self {
+            OpType::RsaOaep { modulus_bytes, key_bytes, .. } => {
+                if base_width % 8 != 0 {
+                    return Err("RSA plaintext size must be a whole number of bytes.".into());
+                }
+                if ![256, 384, 512].contains(modulus_bytes) {
+                    return Err("RSA key size must be 2048, 3072, or 4096 bits.".into());
+                }
+                if !(1..=8191).contains(key_bytes) {
+                    return Err("RSA DER key size must be between 1 and 8191 bytes.".into());
+                }
+                if usize::from(base_width / 8) > usize::from(*modulus_bytes) - 66 {
+                    return Err("Message is too long for RSA-OAEP with SHA-256 and this key size.".into());
+                }
+            }
+            OpType::SchnorrSign | OpType::SchnorrVerify | OpType::Dsa { .. } => {
+                if base_width % 8 != 0 {
+                    return Err("Signature message size must be a whole number of bytes.".into());
+                }
+                if let OpType::Dsa { key_bytes, signature_bytes, .. } = self {
+                    if !(1..=8191).contains(key_bytes) || ![56, 64].contains(signature_bytes) {
+                        return Err("DSA needs a DER key of 1 to 8191 bytes and a 56- or 64-byte signature.".into());
+                    }
+                }
+            }
             OpType::BlockCipher { algorithm, mode, padding, .. } => {
                 if base_width % 8 != 0 {
                     return Err("Message size must be a whole number of bytes.".into());
@@ -182,6 +213,22 @@ impl OpType {
                 if !decrypt { outputs.push(128); }
                 (inputs, outputs)
             }
+            OpType::RsaOaep { modulus_bytes, key_bytes, decrypt } => {
+                let ciphertext_width = modulus_bytes * 8;
+                let key_width = key_bytes * 8;
+                (vec![if *decrypt { ciphertext_width } else { base_width }, key_width],
+                 vec![if *decrypt { base_width } else { ciphertext_width }])
+            }
+            OpType::X25519Public => (vec![256], vec![256]),
+            OpType::X25519Shared => (vec![256, 256], vec![256]),
+            OpType::SchnorrPublic => (vec![256], vec![256]),
+            OpType::SchnorrSign => (vec![base_width, 256], vec![512]),
+            OpType::SchnorrVerify => (vec![base_width, 256, 512], vec![8]),
+            OpType::Dsa { key_bytes, signature_bytes, verify } => {
+                let mut inputs = vec![base_width, key_bytes * 8];
+                if *verify { inputs.push(signature_bytes * 8); }
+                (inputs, vec![if *verify { 8 } else { signature_bytes * 8 }])
+            }
         }
     }
 }
@@ -248,6 +295,8 @@ pub struct Node {
     pub inputs: Vec<u32>,
     pub outputs: Vec<u32>,
     pub internals: Option<Vec<Node>>,
+    #[serde(skip)]
+    randomized_cache: Option<(Vec<u8>, Vec<u8>, Vec<u8>)>,
 }
 impl Node {
     pub fn new_xor(id: u32, width: u16) -> Self {
@@ -258,6 +307,7 @@ impl Node {
             inputs: Vec::new(),
             outputs: Vec::new(),
             internals: None,
+            randomized_cache: None,
         }
     }
 
@@ -334,7 +384,9 @@ impl Circuit {
             let p_id = self.generate_port_id();
             let mut port = Port::new(p_id, w);
             if matches!(op, OpType::AesGcm { decrypt: true, .. }
-                | OpType::BlockCipher { decrypt: true, padding: PaddingMode::Pkcs7, .. }) {
+                | OpType::BlockCipher { decrypt: true, padding: PaddingMode::Pkcs7, .. }
+                | OpType::RsaOaep { .. } | OpType::X25519Public | OpType::X25519Shared
+                | OpType::SchnorrPublic | OpType::SchnorrSign | OpType::SchnorrVerify | OpType::Dsa { .. }) {
                 port.valid = false;
             }
             self.add_port(port);
@@ -348,6 +400,7 @@ impl Circuit {
             inputs: input_ids,
             outputs: output_ids,
             internals: None,
+            randomized_cache: None,
         });
     }
 
@@ -644,11 +697,66 @@ impl Circuit {
         Ok(())
     }
 
+    fn op_public_key(&mut self, node_idx: usize, op: &OpType, inputs: &[u32], outputs: &[u32]) -> Result<(), String> {
+        let values = inputs.iter().map(|id| {
+            self.get_port_data(*id).ok_or_else(|| format!("Input port {id} has no valid value."))
+        }).collect::<Result<Vec<_>, _>>()?;
+        let randomized = matches!(op, OpType::RsaOaep { decrypt: false, .. }
+            | OpType::SchnorrSign | OpType::Dsa { verify: false, .. });
+        let cached = if randomized {
+            self.nodes[node_idx].randomized_cache.as_ref().and_then(|(message, key, output)| {
+                (message == &values[0] && key == &values[1]).then(|| output.clone())
+            })
+        } else {
+            None
+        };
+        let result = if let Some(output) = cached {
+            output
+        } else { match op {
+            OpType::RsaOaep { modulus_bytes, decrypt, .. } => {
+                if crate::public_key::rsa_modulus_bytes(&values[1], *decrypt)? != usize::from(*modulus_bytes) {
+                    return Err("RSA key size does not match the selected modulus size.".into());
+                }
+                if *decrypt {
+                    crate::public_key::rsa_oaep_decrypt(&values[1], &values[0])?
+                } else {
+                    crate::public_key::rsa_oaep_encrypt(&values[1], &values[0])?
+                }
+            }
+            OpType::X25519Public => crate::public_key::x25519_public(&values[0])?,
+            OpType::X25519Shared => crate::public_key::x25519_shared(&values[0], &values[1])?,
+            OpType::SchnorrPublic => crate::public_signatures::schnorr_public_key(&values[0])?,
+            OpType::SchnorrSign => crate::public_signatures::schnorr_sign(&values[1], &values[0])?,
+            OpType::SchnorrVerify => vec![u8::from(crate::public_signatures::schnorr_verify(&values[1], &values[0], &values[2])?)],
+            OpType::Dsa { signature_bytes, verify, .. } => {
+                if crate::public_signatures::dsa_signature_len(&values[1], !*verify)? != usize::from(*signature_bytes) {
+                    return Err("DSA signature size does not match the supplied key.".into());
+                }
+                if *verify {
+                    vec![u8::from(crate::public_signatures::dsa_verify(&values[1], &values[0], &values[2])?)]
+                } else {
+                    crate::public_signatures::dsa_sign(&values[1], &values[0])?
+                }
+            }
+            _ => return Err("Not a public-key operation.".into()),
+        }};
+        let port = self.get_port_mut(outputs[0]).ok_or("Output port not found.")?;
+        if result.len() != usize::from(port.width / 8) {
+            return Err("Result length does not match the configured output size.".into());
+        }
+        port.set_data(result.clone());
+        if randomized {
+            self.nodes[node_idx].randomized_cache = Some((values[0].clone(), values[1].clone(), result));
+        }
+        Ok(())
+    }
+
     fn clear_node_outputs(&mut self, node_idx: usize) {
         let mut pending = vec![node_idx];
         let mut seen = HashSet::new();
         while let Some(index) = pending.pop() {
             if !seen.insert(index) { continue; }
+            self.nodes[index].randomized_cache = None;
             let outputs = self.nodes[index].outputs.clone();
             let targets: Vec<u32> = self.connections.iter()
                 .filter_map(|(from, to)| outputs.contains(from).then_some(*to))
@@ -673,7 +781,9 @@ impl Circuit {
             if !seen.insert(index) { continue; }
             if matches!(self.nodes[index].op_type,
                 OpType::AesGcm { decrypt: true, .. }
-                | OpType::BlockCipher { decrypt: true, padding: PaddingMode::Pkcs7, .. }) {
+                | OpType::BlockCipher { decrypt: true, padding: PaddingMode::Pkcs7, .. }
+                | OpType::RsaOaep { .. } | OpType::X25519Public | OpType::X25519Shared
+                | OpType::SchnorrPublic | OpType::SchnorrSign | OpType::SchnorrVerify | OpType::Dsa { .. }) {
                 self.clear_node_outputs(index);
                 continue;
             }
@@ -728,6 +838,13 @@ impl Circuit {
             OpType::HmacSha256Verify { .. } => self.op_hmac_sha256_verify(&inputs, &outputs),
             OpType::BlockCipher { .. } | OpType::AesGcm { .. } => {
                 if let Err(error) = self.op_symmetric(&optype, &inputs, &outputs) {
+                    self.clear_node_outputs(node_idx);
+                    return Err(format!("{}: {error}", self.nodes[node_idx].name));
+                }
+            }
+            OpType::RsaOaep { .. } | OpType::X25519Public | OpType::X25519Shared
+            | OpType::SchnorrPublic | OpType::SchnorrSign | OpType::SchnorrVerify | OpType::Dsa { .. } => {
+                if let Err(error) = self.op_public_key(node_idx, &optype, &inputs, &outputs) {
                     self.clear_node_outputs(node_idx);
                     return Err(format!("{}: {error}", self.nodes[node_idx].name));
                 }
@@ -902,6 +1019,25 @@ impl CircuitWasm {
         self.inner
             .try_add_node(name, op, width)
             .map_err(|err| JsValue::from_str(&err))
+    }
+
+    pub fn generate_x25519_keypair(&self) -> Result<JsValue, JsValue> {
+        let pair = crate::public_key::generate_x25519_keypair()
+            .map_err(|error| JsValue::from_str(&error))?;
+        serde_wasm_bindgen::to_value(&pair).map_err(|error| JsValue::from_str(&error.to_string()))
+    }
+
+    pub fn generate_schnorr_keypair(&self) -> Result<JsValue, JsValue> {
+        let pair = crate::public_signatures::generate_schnorr_keypair()
+            .map_err(|error| JsValue::from_str(&error))?;
+        serde_wasm_bindgen::to_value(&pair).map_err(|error| JsValue::from_str(&error.to_string()))
+    }
+
+    pub fn generate_dsa_keypair(&self) -> Result<JsValue, JsValue> {
+        let pair = crate::public_signatures::generate_dsa_keypair(
+            crate::public_signatures::DsaParameterSet::Dsa2048_256
+        ).map_err(|error| JsValue::from_str(&error))?;
+        serde_wasm_bindgen::to_value(&pair).map_err(|error| JsValue::from_str(&error.to_string()))
     }
 
     pub fn add_connection(&mut self, from_id: u32, to_id: u32) -> Result<(), JsValue> {

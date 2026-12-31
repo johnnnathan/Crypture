@@ -1,5 +1,7 @@
 mod node;
 mod classical;
+mod public_key;
+mod public_signatures;
 pub mod symmetric;
 
 #[cfg(test)]
@@ -445,6 +447,80 @@ mod tests {
             .step_by(2)
             .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
             .collect()
+    }
+
+    #[test]
+    fn test_rsa_oaep_nodes_cache_ciphertext_and_report_errors() {
+        let (private, public) = crate::public_key::generate_rsa_keypair(2048).unwrap();
+        let mut circuit = Circuit::new(name("RSA"));
+        circuit.try_add_node(name("Encrypt"), OpType::RsaOaep {
+            modulus_bytes: 256, key_bytes: public.len() as u16, decrypt: false,
+        }, 40).unwrap();
+        circuit.try_add_node(name("Decrypt"), OpType::RsaOaep {
+            modulus_bytes: 256, key_bytes: private.len() as u16, decrypt: true,
+        }, 40).unwrap();
+        let enc = circuit.nodes[0].clone();
+        let dec = circuit.nodes[1].clone();
+        circuit.set_port_data(enc.inputs[0], b"hello".to_vec()).unwrap();
+        circuit.set_port_data(enc.inputs[1], public.clone()).unwrap();
+        circuit.set_port_data(dec.inputs[1], private.clone()).unwrap();
+        circuit.add_connection(enc.outputs[0], dec.inputs[0]);
+        let ciphertext = circuit.pull_data(enc.outputs[0]).unwrap();
+        assert_eq!(circuit.pull_data(enc.outputs[0]).unwrap(), ciphertext);
+        assert_eq!(circuit.pull_data(dec.outputs[0]).unwrap(), b"hello");
+        circuit.try_add_node(name("Wrong size"), OpType::RsaOaep {
+            modulus_bytes: 256, key_bytes: private.len() as u16, decrypt: true,
+        }, 32).unwrap();
+        let wrong_size = circuit.nodes[2].clone();
+        circuit.set_port_data(wrong_size.inputs[0], ciphertext.clone()).unwrap();
+        circuit.set_port_data(wrong_size.inputs[1], private).unwrap();
+        assert!(circuit.pull_data(wrong_size.outputs[0]).unwrap_err().contains("length"));
+        assert!(!circuit.ports.iter().find(|port| port.id == wrong_size.outputs[0]).unwrap().valid);
+        circuit.try_add_node(name("Wrong modulus"), OpType::RsaOaep {
+            modulus_bytes: 384, key_bytes: public.len() as u16, decrypt: false,
+        }, 40).unwrap();
+        let wrong_modulus = circuit.nodes[3].clone();
+        circuit.set_port_data(wrong_modulus.inputs[1], public).unwrap();
+        assert!(circuit.pull_data(wrong_modulus.outputs[0]).unwrap_err().contains("key size"));
+        circuit.set_port_data(enc.inputs[0], b"hello".to_vec()).unwrap();
+        assert_ne!(circuit.pull_data(enc.outputs[0]).unwrap(), ciphertext);
+        assert_eq!(circuit.pull_data(dec.outputs[0]).unwrap(), b"hello");
+        circuit.set_port_data(enc.inputs[0], b"world".to_vec()).unwrap();
+        assert!(!circuit.ports.iter().find(|port| port.id == dec.outputs[0]).unwrap().valid);
+        assert_eq!(circuit.pull_data(dec.outputs[0]).unwrap(), b"world");
+        circuit.remove_connection(enc.outputs[0], dec.inputs[0]);
+        circuit.set_port_data(dec.inputs[0], vec![0; 256]).unwrap();
+        assert!(circuit.pull_data(dec.outputs[0]).is_err());
+        assert!(!circuit.ports.iter().find(|port| port.id == dec.outputs[0]).unwrap().valid);
+        assert!(circuit.try_add_node(name("Too long"), OpType::RsaOaep {
+            modulus_bytes: 256, key_bytes: 294, decrypt: false,
+        }, 191 * 8).is_err());
+    }
+
+    #[test]
+    fn test_x25519_nodes_derive_matching_shared_secrets() {
+        let (alice_private, _) = crate::public_key::generate_x25519_keypair().unwrap();
+        let (bob_private, _) = crate::public_key::generate_x25519_keypair().unwrap();
+        let mut circuit = Circuit::new(name("ECDH"));
+        for op in [OpType::X25519Public, OpType::X25519Public, OpType::X25519Shared, OpType::X25519Shared] {
+            circuit.try_add_node(name("X25519"), op, 8).unwrap();
+        }
+        let alice_public = circuit.nodes[0].clone();
+        let bob_public = circuit.nodes[1].clone();
+        let alice_shared = circuit.nodes[2].clone();
+        let bob_shared = circuit.nodes[3].clone();
+        circuit.set_port_data(alice_public.inputs[0], alice_private.clone()).unwrap();
+        circuit.set_port_data(bob_public.inputs[0], bob_private.clone()).unwrap();
+        circuit.set_port_data(alice_shared.inputs[0], alice_private).unwrap();
+        circuit.set_port_data(bob_shared.inputs[0], bob_private).unwrap();
+        circuit.add_connection(bob_public.outputs[0], alice_shared.inputs[1]);
+        circuit.add_connection(alice_public.outputs[0], bob_shared.inputs[1]);
+        assert_eq!(circuit.pull_data(alice_shared.outputs[0]).unwrap(),
+            circuit.pull_data(bob_shared.outputs[0]).unwrap());
+        circuit.remove_connection(bob_public.outputs[0], alice_shared.inputs[1]);
+        circuit.set_port_data(alice_shared.inputs[1], vec![0; 32]).unwrap();
+        assert!(circuit.pull_data(alice_shared.outputs[0]).is_err());
+        assert!(!circuit.ports.iter().find(|port| port.id == alice_shared.outputs[0]).unwrap().valid);
     }
 
     #[test]

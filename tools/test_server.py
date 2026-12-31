@@ -205,6 +205,230 @@ class TestChapterLayout(unittest.TestCase):
 
 class TestSandboxEditing(unittest.TestCase):
 
+    def test_signature_key_generation_and_operations(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.goto(BASE_URL)
+            page.wait_for_selector("#wasm-status-text:has-text('core engines ready')")
+            page.locator("#btn-open-sandbox").click()
+            page.locator("summary").filter(has_text="Public-key operations").click()
+
+            def generated_keys(label):
+                page.locator("#btn-view-json").click()
+                state = json.loads(page.locator("#json-content").inner_text())
+                page.locator("#btn-close-json").click()
+                values = []
+                for part in ("private", "public"):
+                    node = next(n for n in state["nodes"] if n["name"].startswith(f"{label} {part} key"))
+                    values.append(bytes(next(port["data"] for port in state["ports"] if port["id"] == node["outputs"][0])))
+                return values
+
+            def set_hex(label, value):
+                field = page.get_by_label(f"Set hex value for {label}")
+                field.fill(value.hex())
+                field.press("Enter")
+
+            def output():
+                return bytes.fromhex(page.locator(".inspector-port-group").last.locator(".inspector-port-hex").first.inner_text())
+
+            for kind, label in (("schnorr", "Schnorr"), ("dsa", "DSA")):
+                page.locator(f"#generate-{kind}-keypair").click()
+                page.locator("#public-key-status").get_by_text(f"{label} key pair added as data nodes.").wait_for(timeout=300000)
+                private, public = generated_keys(label)
+                self.assertNotIn(private.hex().upper(), page.locator("#log-panel").inner_text())
+                if kind == "dsa":
+                    self.assertEqual(int(page.locator("#dsa-key-bytes").input_value()), len(private))
+                page.locator(f'.palette-node[data-op="{label + "Sign" if kind == "schnorr" else "Dsa"}"]').click()
+                set_hex("Message", b"abc")
+                set_hex("Private key", private)
+                signature = output()
+                self.assertEqual(len(signature), 64)
+                page.locator("#btn-step").click()
+                self.assertEqual(output(), signature)
+                if kind == "dsa":
+                    page.locator("#dsa-direction").select_option("verify")
+                    self.assertEqual(int(page.locator("#dsa-key-bytes").input_value()), len(public))
+                page.locator(f'.palette-node[data-op="{label + "Verify" if kind == "schnorr" else "Dsa"}"]').click()
+                set_hex("Message", b"abc")
+                set_hex("Public key", public)
+                set_hex("Signature", signature)
+                self.assertEqual(output(), b"\x01")
+                set_hex("Message", b"xyz")
+                self.assertEqual(output(), b"\x00")
+                page.locator("#btn-clear-circuit").click()
+            browser.close()
+
+    def test_clearing_cancels_dsa_generation(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.goto(BASE_URL)
+            page.wait_for_selector("#wasm-status-text:has-text('core engines ready')")
+            page.locator("#btn-open-sandbox").click()
+            page.locator("summary").filter(has_text="Public-key operations").click()
+            page.locator("#generate-dsa-keypair").click()
+            page.locator("#btn-clear-circuit").click()
+            page.wait_for_function("() => !document.getElementById('generate-dsa-keypair').disabled")
+            self.assertEqual(page.locator(".cn-node").count(), 0)
+            self.assertEqual(page.locator("#public-key-settings-error").inner_text(), "")
+            self.assertEqual(page.locator("#public-key-status").inner_text(), "")
+            browser.close()
+
+    def test_rsa_key_generation_honors_selected_size(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.goto(BASE_URL)
+            page.wait_for_selector("#wasm-status-text:has-text('core engines ready')")
+            page.locator("#btn-open-sandbox").click()
+            page.locator("summary").filter(has_text="Public-key operations").click()
+            for bits, ciphertext_bytes in (("3072", 384), ("4096", 512)):
+                page.locator("#rsa-modulus-bits").select_option(bits)
+                page.locator("#generate-rsa-keypair").click()
+                page.locator("#public-key-status").get_by_text("RSA key pair added as data nodes.").wait_for(timeout=60000)
+                page.locator("#btn-view-json").click()
+                state = json.loads(page.locator("#json-content").inner_text())
+                page.locator("#btn-close-json").click()
+                node = next(item for item in state["nodes"] if item["name"].startswith("RSA public key"))
+                port = next(item for item in state["ports"] if item["id"] == node["outputs"][0])
+                public = bytes(port["data"])
+                self.assertEqual(int(page.locator("#rsa-key-bytes").input_value()), len(public))
+                page.locator('.palette-node[data-op="RsaOaep"]').click()
+                field = page.get_by_label("Set hex value for Public key")
+                field.fill(public.hex())
+                field.press("Enter")
+                ciphertext = page.locator(".inspector-port-group").last.locator(".inspector-port-hex").inner_text()
+                self.assertEqual(len(bytes.fromhex(ciphertext)), ciphertext_bytes)
+                page.locator("#btn-clear-circuit").click()
+            browser.close()
+
+    def test_public_key_palette_on_narrow_screen(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 320, "height": 720})
+            page.goto(BASE_URL)
+            page.wait_for_selector("#wasm-status-text:has-text('core engines ready')")
+            page.locator("#btn-open-sandbox").click()
+            page.locator("summary").filter(has_text="Public-key operations").click()
+            page.locator("#generate-x25519-keypair").click()
+            self.assertEqual(page.locator(".cn-node").count(), 2)
+            self.assertLessEqual(page.locator("#screen-sandbox").evaluate(
+                "el => el.scrollWidth - el.clientWidth"), 1)
+            browser.close()
+
+    def test_clearing_during_key_generation_does_not_add_keys(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.goto(BASE_URL)
+            page.wait_for_selector("#wasm-status-text:has-text('core engines ready')")
+            page.locator("#btn-open-sandbox").click()
+            page.locator("summary").filter(has_text="Public-key operations").click()
+            page.evaluate("""() => {
+                Object.defineProperty(crypto.subtle, 'generateKey', {
+                    configurable: true, value: () => new Promise(resolve => { window.finishKeyGeneration = resolve; })
+                });
+            }""")
+            page.locator("#generate-rsa-keypair").click()
+            page.locator("#btn-clear-circuit").click()
+            page.evaluate("() => window.finishKeyGeneration({})")
+            page.wait_for_function("() => !document.getElementById('generate-rsa-keypair').disabled")
+            self.assertEqual(page.locator(".cn-node").count(), 0)
+            self.assertEqual(page.locator("#public-key-settings-error").inner_text(), "")
+            self.assertEqual(page.locator("#public-key-status").inner_text(), "")
+            browser.close()
+
+    def test_public_key_generation_and_circuit_operations(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.goto(BASE_URL)
+            page.wait_for_selector("#wasm-status-text:has-text('core engines ready')")
+            page.locator("#btn-open-sandbox").click()
+            page.locator("summary").filter(has_text="Public-key operations").click()
+
+            def circuit():
+                page.locator("#btn-view-json").click()
+                state = json.loads(page.locator("#json-content").inner_text())
+                page.locator("#btn-close-json").click()
+                return state
+
+            def generated_key(state, label):
+                node = next(item for item in state["nodes"] if item["name"].startswith(label))
+                port = next(item for item in state["ports"] if item["id"] == node["outputs"][0])
+                return bytes(port["data"])
+
+            def set_hex(label, value):
+                field = page.get_by_label(f"Set hex value for {label}")
+                field.fill(value.hex())
+                field.press("Enter")
+
+            def output():
+                return bytes.fromhex(page.locator(".inspector-port-group").last.locator(".inspector-port-hex").first.inner_text())
+
+            page.locator("#generate-x25519-keypair").click()
+            page.locator("#public-key-status").get_by_text("X25519 key pair added as data nodes.").wait_for()
+            state = circuit()
+            private = generated_key(state, "X25519 private key")
+            public = generated_key(state, "X25519 public key")
+            self.assertEqual((len(private), len(public)), (32, 32))
+            page.locator('.palette-node[data-op="X25519Public"]').click()
+            set_hex("Private key", private)
+            self.assertEqual(output(), public)
+            self.assertNotIn(private.hex().upper(), page.locator("#log-panel").inner_text())
+            page.locator('.palette-node[data-op="X25519Shared"]').click()
+            set_hex("Private key", private)
+            set_hex("Peer public key", bytes(32))
+            self.assertIn("non-contributory", page.locator("#inspector-content [role=alert]").last.inner_text())
+            self.assertEqual(page.locator(".inspector-port-group").last.locator(".inspector-port-hex").count(), 0)
+            page.locator("#btn-clear-circuit").click()
+
+            page.locator("#rsa-message-bytes").fill("191")
+            page.locator('.palette-node[data-op="RsaOaep"]').click()
+            self.assertIn("0 to 190", page.locator("#public-key-settings-error").inner_text())
+            self.assertEqual(page.locator(".cn-node").count(), 0)
+            page.locator("#generate-rsa-keypair").click()
+            page.locator("#public-key-status").get_by_text("RSA key pair added as data nodes.").wait_for(timeout=30000)
+            state = circuit()
+            private = generated_key(state, "RSA private key")
+            public = generated_key(state, "RSA public key")
+            self.assertEqual(int(page.locator("#rsa-key-bytes").input_value()), len(public))
+            page.locator("#rsa-message-bytes").fill("5")
+            page.locator('.palette-node[data-op="RsaOaep"]').click()
+            set_hex("Plaintext", b"hello")
+            set_hex("Public key", public)
+            ciphertext = output()
+            self.assertEqual(len(ciphertext), 256)
+            plaintext = page.evaluate("""async ({key, ciphertext}) => {
+                const privateKey = await crypto.subtle.importKey('pkcs8', new Uint8Array(key),
+                    {name: 'RSA-OAEP', hash: 'SHA-256'}, false, ['decrypt']);
+                const result = await crypto.subtle.decrypt({name: 'RSA-OAEP'}, privateKey, new Uint8Array(ciphertext));
+                return Array.from(new Uint8Array(result));
+            }""", {"key": list(private), "ciphertext": list(ciphertext)})
+            self.assertEqual(bytes(plaintext), b"hello")
+            external_ciphertext = page.evaluate("""async ({key, plaintext}) => {
+                const publicKey = await crypto.subtle.importKey('spki', new Uint8Array(key),
+                    {name: 'RSA-OAEP', hash: 'SHA-256'}, false, ['encrypt']);
+                const result = await crypto.subtle.encrypt({name: 'RSA-OAEP'}, publicKey, new Uint8Array(plaintext));
+                return Array.from(new Uint8Array(result));
+            }""", {"key": list(public), "plaintext": list(b"hello")})
+            page.locator("#btn-step").click()
+            self.assertEqual(output(), ciphertext)
+            page.locator("#rsa-direction").select_option("decrypt")
+            self.assertEqual(int(page.locator("#rsa-key-bytes").input_value()), len(private))
+            page.locator('.palette-node[data-op="RsaOaep"]').click()
+            set_hex("Ciphertext", ciphertext)
+            set_hex("Private key", private)
+            self.assertEqual(output(), b"hello")
+            self.assertNotIn(private.hex().upper(), page.locator("#log-panel").inner_text())
+            set_hex("Ciphertext", bytes(external_ciphertext))
+            self.assertEqual(output(), b"hello")
+            set_hex("Ciphertext", bytes(256))
+            self.assertGreater(page.locator("#inspector-content [role=alert]").count(), 0)
+            self.assertEqual(page.locator(".inspector-port-group").last.locator(".inspector-port-hex").count(), 0)
+            browser.close()
+
     def test_symmetric_palette_on_narrow_screen(self):
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)

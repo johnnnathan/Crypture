@@ -111,6 +111,11 @@ export class Inspector {
       Vigenere: { label: 'Vigenere Cipher',color: 'var(--vig)',     inputLabels: ['Data','Key','Len'],  outputLabels: ['Out'] },
       CaesarText: { label: 'Caesar cipher (educational)', color: 'var(--caesar)', inputLabels: ['Text'], outputLabels: ['Text'] },
       VigenereText: { label: 'Vigenere cipher (educational)', color: 'var(--vig)', inputLabels: ['Text'], outputLabels: ['Text'] },
+      X25519Public: { label: 'X25519 public key', color: 'var(--ecc)', inputLabels: ['Private key'], outputLabels: ['Public key'] },
+      X25519Shared: { label: 'X25519 agreement', color: 'var(--ecc)', inputLabels: ['Private key', 'Peer public key'], outputLabels: ['Shared secret'] },
+      SchnorrPublic: { label: 'Schnorr public key', color: 'var(--ecc)', inputLabels: ['Private key'], outputLabels: ['Public key'] },
+      SchnorrSign: { label: 'Schnorr sign (BIP-340)', color: 'var(--ecc)', inputLabels: ['Message', 'Private key'], outputLabels: ['Signature'] },
+      SchnorrVerify: { label: 'Schnorr verify (BIP-340)', color: 'var(--ecc)', inputLabels: ['Message', 'Public key', 'Signature'], outputLabels: ['Valid (01 = yes)'] },
     };
     Object.entries(HASH_LABELS).forEach(([op, label]) => {
       meta[op] = {
@@ -122,6 +127,18 @@ export class Inspector {
     });
 
     const opKey = typeof cNode.op_type === 'string' ? cNode.op_type : Object.keys(cNode.op_type)[0];
+    if (opKey === 'RsaOaep') {
+      const decrypt = cNode.op_type.RsaOaep.decrypt;
+      meta[opKey] = { label: `RSA-OAEP ${decrypt ? 'decrypt' : 'encrypt'} (SHA-256)`, color: 'var(--ecc)',
+        inputLabels: [decrypt ? 'Ciphertext' : 'Plaintext', decrypt ? 'Private key' : 'Public key'],
+        outputLabels: [decrypt ? 'Plaintext' : 'Ciphertext'] };
+    }
+    if (opKey === 'Dsa') {
+      const verify = cNode.op_type.Dsa.verify;
+      meta[opKey] = { label: `DSA ${verify ? 'verify' : 'sign'} (educational)`, color: 'var(--ecc)',
+        inputLabels: verify ? ['Message', 'Public key', 'Signature'] : ['Message', 'Private key'],
+        outputLabels: [verify ? 'Valid (01 = yes)' : 'Signature'] };
+    }
     if (opKey === 'BlockCipher' || opKey === 'AesGcm') {
       const details = symmetricMeta(opKey, cNode.op_type[opKey]);
       meta[opKey] = { label: details.label, color: 'var(--ecc)', inputLabels: details.inputs, outputLabels: details.outputs };
@@ -265,7 +282,10 @@ export class Inspector {
         log(`Could not set port ${portId}: ${message}`, 'warn');
         return;
       }
-      log(`Set port ${portId} = 0x${hexStr.toUpperCase()}`, 'info');
+      const inputLabel = m.inputLabels[cNode.inputs.indexOf(portId)];
+      log(inputLabel === 'Private key'
+        ? `Set private key on port ${portId} (${bytes.length} bytes)`
+        : `Set port ${portId} = 0x${hexStr.toUpperCase()}`, 'info');
 
       // Refresh
       if (this.sandbox.selectedNode !== null) {
