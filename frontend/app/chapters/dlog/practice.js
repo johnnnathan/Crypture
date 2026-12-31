@@ -134,7 +134,7 @@ export const dlogCryptanalysisPracticeChapter = {
         createDynamicExercise({
           num: 'P8.2',
           title: 'BSGS: Giant-Step Multiplier g⁻ᵐ mod p',
-          hint: 'First compute g^m mod p, then find its modular inverse modulo p using the Extended Euclidean Algorithm.',
+          hint: 'First compute $g^m \\bmod p$, then find its modular inverse modulo $p$ using the Extended Euclidean Algorithm.',
           inputLabel: 'g⁻ᵐ mod p =',
           generateData: () => {
             const instances = [
@@ -159,8 +159,8 @@ export const dlogCryptanalysisPracticeChapter = {
                   </div>
                 </div>`,
               check: (val) => parseInt(val, 10) === expectedMult
-                ? { correct: true, message: `Correct! ${g}^${m} ≡ ${gm} (mod ${p}), and ${gm}⁻¹ ≡ ${expectedMult} (mod ${p}).` }
-                : { correct: false, message: `Incorrect. First find ${g}^${m} mod ${p} = ${gm}, then invert ${gm} mod ${p}.` }
+                ? { correct: true, message: `Correct! $${g}^{${m}} \\equiv ${gm} \\pmod{${p}}$, and $${gm}^{-1} \\equiv ${expectedMult} \\pmod{${p}}$.` }
+                : { correct: false, message: `Incorrect. First find $${g}^{${m}} \\bmod ${p} = ${gm}$, then invert ${gm} mod ${p}.` }
             };
           }
         }),
@@ -171,7 +171,7 @@ export const dlogCryptanalysisPracticeChapter = {
         createDynamicExercise({
           num: 'P8.3',
           title: 'BSGS: Recover Discrete Logarithm x',
-          hint: 'Use x = i·m + j with m = ⌈√n⌉: build baby steps g^j mod p for j < m, then step h · (g⁻ᵐ)^i mod p.',
+          hint: 'Use $x = i \\cdot m + j$ with $m = \\lceil\\sqrt{n}\\rceil$: build baby steps $g^j \\bmod p$ for $j < m$, then step $h \\cdot (g^{-m})^i \\bmod p$.',
           inputLabel: 'x =',
           generateData: () => {
             const problems = [
@@ -196,8 +196,8 @@ export const dlogCryptanalysisPracticeChapter = {
                   </div>
                 </div>`,
               check: (val) => parseInt(val, 10) === item.x
-                ? { correct: true, message: `Correct! ${item.g}^${item.x} ≡ ${h} (mod ${item.p}).` }
-                : { correct: false, message: `Incorrect. Check candidate exponents x such that ${item.g}^x mod ${item.p} = ${h}.` }
+                ? { correct: true, message: `Correct! $${item.g}^{${item.x}} \\equiv ${h} \\pmod{${item.p}}$.` }
+                : { correct: false, message: `Incorrect. Check candidate exponents $x$ such that $${item.g}^x \\bmod ${item.p} = ${h}$.` }
             };
           }
         }),
@@ -208,7 +208,7 @@ export const dlogCryptanalysisPracticeChapter = {
         createDynamicExercise({
           num: 'P8.4',
           title: 'Pohlig–Hellman: CRT Reconstruction',
-          hint: 'Find x in [0, m1*m2 - 1] satisfying both x ≡ r1 (mod m1) and x ≡ r2 (mod m2).',
+          hint: 'Find $x \\in [0, m_1 m_2 - 1]$ satisfying both $x \\equiv r_1 \\pmod{m_1}$ and $x \\equiv r_2 \\pmod{m_2}$.',
           inputLabel: 'x =',
           generateData: () => {
             const systems = [

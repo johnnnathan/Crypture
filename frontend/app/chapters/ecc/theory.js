@@ -52,9 +52,9 @@ export const eccTheory = {
       title: '3. Algebraic Point Operations',
       html: `
         <p class="ex-p">In a finite field $\\mathbb{F}_p$, point addition $P + Q = (x_3, y_3)$ is calculated using the modular slope $\\lambda$:</p>
-        <ul>
-          <li><strong>Point Addition ($P \\neq Q$):</strong> $\\lambda = \\frac{y_2 - y_1}{x_2 - x_1} \\pmod p$</li>
-          <li><strong>Point Doubling ($P = Q$):</strong> $\\lambda = \\frac{3x_1^2 + a}{2y_1} \\pmod p$</li>
+        <ul class="ex-list">
+          <li><strong>Point Addition ($P \\neq Q$):</strong> $\\lambda = \\dfrac{y_2 - y_1}{x_2 - x_1} \\pmod p$</li>
+          <li><strong>Point Doubling ($P = Q$):</strong> $\\lambda = \\dfrac{3x_1^2 + a}{2y_1} \\pmod p$</li>
         </ul>
         <p class="ex-p">Coordinates of $R = P + Q$ are then:</p>
         <div class="ex-data-block">

@@ -10,7 +10,7 @@ The sandbox becomes available as soon as the circuit engine is ready; lessons be
 
 Python challenges start a browser-based Python environment called Pyodide only when first needed, so its download and initialization do not delay the menu or other lessons. The first Python challenge may show a loading message while it starts. Pyodide is downloaded from a CDN and loads its challenge files from paths starting at the site's root, so offline use and hosting under a subdirectory need additional work. Concurrent Python requests share the same initialization; if setup fails, a later request can retry. A failed module download may require a page reload.
 
-The RSA practice page currently requests a Python challenge that is not present in the registry. It reports the error rather than substituting a local answer check.
+The RSA practice page asks a Python challenge for toy key parameters and has it check the learner's private exponent. The page passes a fixed seed, so every learner currently sees the same numbers. If Python cannot load the challenge or check an answer, the page reports the error rather than substituting local values.
 
 Once the engines have started, [`exercises.js`](../frontend/app/exercises.js) collects the available lesson groups. [`chapter-engine.js`](../frontend/app/chapter-engine.js) builds the menu and creates each lesson screen when it is first opened. This separation lets lesson authors focus mostly on content while the chapter engine supplies the common navigation and layout.
 
@@ -19,6 +19,8 @@ Once the engines have started, [`exercises.js`](../frontend/app/exercises.js) co
 Lessons are grouped by subject under [`chapters/`](../frontend/app/chapters/). A subject's `index.js` gathers its pages in the order they should appear. For example, the [Caesar index](../frontend/app/chapters/caesar/index.js) combines a theory page, practice page, and challenge page. `exercises.js` combines those subject groups into the full course.
 
 Each page describes a sequence of blocks: text, formulas, tables, media, exercises, or custom interactive content. The chapter engine turns those descriptions into a screen. Simple exercises can check a learner's answer directly; [`exercise-kit.js`](../frontend/app/exercise-kit.js) contains shared helpers for interpreting answers and showing feedback.
+
+Write mathematics as `$...$` in LaTeX notation, or `$$...$$` for a centered formula. [`math.js`](../frontend/app/math.js) typesets it after a page is built, when an exercise is randomized, and in answer feedback. It uses KaTeX, which [`fetch_katex.sh`](../tools/fetch_katex.sh) downloads during setup. Text inside `<code>` and `<pre>` is left alone; use `<sub>` and `<sup>` there. In JavaScript strings a LaTeX command needs two backslashes, as in `$\\varphi(n)$`: a single backslash is silently dropped. A custom block that inserts math later must call `renderMath` on the new content itself. If KaTeX is missing, lessons still open but show the formulas as written; run `./tools/fetch_katex.sh` to install it.
 
 More involved exercises can use a custom block and connect it to a challenge. For example, the [Caesar challenge page](../frontend/app/chapters/caesar/ctf.js) asks the Rust challenge engine for a generated puzzle and sends the learner's answer back for checking. Other pages use [`python-engine.js`](../frontend/app/python-engine.js) to talk to Python challenges. See [the challenge guide](challenge-engine.md) for how those two paths work.
 
@@ -36,10 +38,20 @@ Custom blocks are initialized before the page's own mounting work finishes, and 
 
 ## The sandbox
 
-The sandbox is a separate interactive editor where learners connect operations into circuits. [`sandbox.js`](../frontend/app/sandbox.js) manages the visible nodes and wires and asks the circuit engine to calculate results. [`inspector.js`](../frontend/app/inspector.js) displays and changes port values, while [`logger.js`](../frontend/app/logger.js) displays activity. To add an operation learners can drag into the sandbox, both the engine and the browser interface need changes; [the circuit guide](crypto-engine.md) explains the path.
+The sandbox is a separate interactive editor where learners connect operations into circuits. Learners can click a palette item to add it or drag it onto the canvas. [`sandbox.js`](../frontend/app/sandbox.js) manages the visible nodes and wires and asks the circuit engine to calculate results. [`inspector.js`](../frontend/app/inspector.js) displays and changes port values, while [`logger.js`](../frontend/app/logger.js) displays activity. To add an operation to the sandbox, both the engine and the browser interface need changes; [the circuit guide](crypto-engine.md) explains the path.
 
-Removing a node or wire from the visible editor currently does not remove it from the underlying browser-side circuit. Keep this mismatch in mind when changing or testing sandbox behavior.
+The Data Input node accepts 1 to 8191 bytes as hexadecimal, binary, octal, decimal bytes, UTF-8 text, or Base64 in its inspector. The value determines its output width. Set the size of logic gates and bit or byte operations in the palette before adding them. Shift and rotation nodes read their bit count from a two-byte big-endian input. Wires require ports of the same width, and changing a connected value to an incompatible size is rejected rather than disconnecting the wire. The [operation inventory](circuit-operations.md) lists lesson concepts and what the sandbox currently provides.
+
+The palette's hash section lets learners set a message length, SHAKE output length, and HMAC key length before adding a node. A zero-byte message or key is represented by an empty port. The settings do not resize nodes that have already been added.
+
+The classical text cipher section offers Caesar and Vigenere encryption and decryption for demonstration. Choose the message length and shift or alphabetic key before adding a node. These operations change ASCII letters, preserve case and other bytes, and are not suitable for protecting data.
+
+The symmetric cipher section adds AES, DES, double DES, and AES-GCM nodes. Choose the cipher, direction, plaintext size, and relevant mode settings before adding one; GCM also uses an associated-data size. Keys, IVs, nonces, and tags are separate ports. Decryption failures appear in the inspector and prevent affected results from being passed down the circuit. The [operation inventory](circuit-operations.md) explains size and padding requirements and the educational-only options.
+
+The public-key section provides RSA-OAEP, X25519, BIP-340 Schnorr, and DSA nodes. Generate a key pair to add private and public data nodes, or enter keys manually. RSA key generation uses the browser and requires HTTPS or localhost. DSA key generation runs separately so the page remains responsive; clearing the canvas cancels it. Set the message size before adding signature nodes and, for DSA, the exact key and signature sizes. Private keys are visible in the circuit, so use the sandbox only with demonstration keys.
+
+Removing a node or wire, or clearing the canvas, also updates the underlying circuit. Removing a node removes its attached wires.
 
 ## Checking changes
 
-There is no frontend JavaScript unit-test suite. [`tools/test_server.py`](../tools/test_server.py) checks core startup, deferred Python initialization using a simulated runtime, and chapter layouts on narrow screens; it does not exercise every lesson or sandbox interaction. See [the tooling guide](tools.md) for how to run it. For lesson changes, also open the affected pages and try their interactions manually.
+There is no frontend JavaScript unit-test suite. [`tools/test_server.py`](../tools/test_server.py) checks core startup, deferred Python initialization using a simulated runtime, chapter layouts, and sandbox interactions including public-key generation and encryption; it does not exercise every lesson or sandbox interaction. See [the tooling guide](tools.md) for how to run it. For lesson changes, also open the affected pages and try their interactions manually.

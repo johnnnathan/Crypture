@@ -123,12 +123,12 @@ export const hashPractice = {
             if (val === '2³² operations') {
               return {
                 correct: true,
-                message: 'Correct! Due to the Birthday Paradox, finding a collision in an n-bit hash requires approximately 2^(n/2) evaluation steps. For 64 bits, 2^(64/2) = 2³² operations.'
+                message: 'Correct! Due to the Birthday Paradox, finding a collision in an $n$-bit hash requires approximately $2^{n/2}$ evaluation steps. For 64 bits, $2^{64/2} = 2^{32}$ operations.'
               };
             }
             return {
               correct: false,
-              message: 'Incorrect. Remember the Birthday Bound: finding an arbitrary pair collision requires 2^(n/2) operations.'
+              message: 'Incorrect. Remember the Birthday Bound: finding an arbitrary pair collision requires $2^{n/2}$ operations.'
             };
           }
         },

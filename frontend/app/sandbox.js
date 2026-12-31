@@ -1,14 +1,46 @@
 // sandbox.js — Canvas engine: nodes, wires, execution, inspector
-import { Inspector } from './inspector.js';
+import { Inspector, symmetricMeta } from './inspector.js';
 import { log } from './logger.js';
 
 // ── Op metadata ─────────────────────────────────────────────────────────────
 const OP_META = {
+  Input:    { label: 'Data',     colorClass: 'input',   inputs: [],                     outputs: ['Data'] },
   Xor:      { label: 'XOR',      colorClass: 'xor',     inputs: ['A','B'],              outputs: ['Out'] },
+  And:      { label: 'AND',      colorClass: 'xor',     inputs: ['A','B'],              outputs: ['Out'] },
+  Or:       { label: 'OR',       colorClass: 'xor',     inputs: ['A','B'],              outputs: ['Out'] },
+  Not:      { label: 'NOT',      colorClass: 'xor',     inputs: ['In'],                 outputs: ['Out'] },
+  Add:      { label: 'Add',      colorClass: 'xor',     inputs: ['A','B'],              outputs: ['Out'] },
+  Concat:   { label: 'Concat',   colorClass: 'xor',     inputs: ['A','B'],              outputs: ['Out'] },
+  ShiftLeft: { label: 'Shift left', colorClass: 'xor', inputs: ['Data','Bits'],         outputs: ['Out'] },
+  ShiftRight: { label: 'Shift right', colorClass: 'xor', inputs: ['Data','Bits'],       outputs: ['Out'] },
+  RotateLeft: { label: 'Rotate left', colorClass: 'xor', inputs: ['Data','Bits'],       outputs: ['Out'] },
+  RotateRight: { label: 'Rotate right', colorClass: 'xor', inputs: ['Data','Bits'],     outputs: ['Out'] },
   SBox:     { label: 'S-Box',    colorClass: 'sbox',    inputs: ['In'],                 outputs: ['Out'] },
   Caesar:   { label: 'Caesar',   colorClass: 'caesar',  inputs: ['Data','Key'],         outputs: ['Out'] },
   Vigenere: { label: 'Vigenere', colorClass: 'vigenere',inputs: ['Data','Key','Len'],   outputs: ['Out'] },
+  CaesarText: { label: 'Caesar cipher', colorClass: 'caesar', inputs: ['Text'], outputs: ['Text'] },
+  VigenereText: { label: 'Vigenere cipher', colorClass: 'vigenere', inputs: ['Text'], outputs: ['Text'] },
+  X25519Public: { label: 'X25519 public key', colorClass: 'hash', inputs: ['Private key'], outputs: ['Public key'] },
+  X25519Shared: { label: 'X25519 agreement', colorClass: 'hash', inputs: ['Private key', 'Peer public key'], outputs: ['Shared secret'] },
+  SchnorrPublic: { label: 'Schnorr public key', colorClass: 'hash', inputs: ['Private key'], outputs: ['Public key'] },
+  SchnorrSign: { label: 'Schnorr sign', colorClass: 'hash', inputs: ['Message', 'Private key'], outputs: ['Signature'] },
+  SchnorrVerify: { label: 'Schnorr verify', colorClass: 'hash', inputs: ['Message', 'Public key', 'Signature'], outputs: ['Valid'] },
 };
+
+const HASH_LABELS = {
+  Md5: 'MD5', Sha1: 'SHA-1', Sha256: 'SHA-256', Sha512: 'SHA-512',
+  Sha3_224: 'SHA3-224', Sha3_256: 'SHA3-256', Sha3_384: 'SHA3-384', Sha3_512: 'SHA3-512',
+  Shake128: 'SHAKE128', Shake256: 'SHAKE256', HmacSha256: 'HMAC-SHA-256',
+  HmacSha256Verify: 'Verify HMAC-SHA-256'
+};
+Object.entries(HASH_LABELS).forEach(([op, label]) => {
+  OP_META[op] = {
+    label, colorClass: 'hash',
+    inputs: op === 'HmacSha256Verify' ? ['Message', 'Key', 'Tag']
+      : op === 'HmacSha256' ? ['Message', 'Key'] : ['Message'],
+    outputs: [op === 'HmacSha256Verify' ? 'Valid' : op === 'HmacSha256' ? 'Tag' : 'Digest']
+  };
+});
 
 // Default S-Box (AES SubBytes)
 const AES_SBOX = [
@@ -46,21 +78,190 @@ export class Sandbox {
 
     this._wirePreview = null;   // SVG path for live preview
     this._nodeIdCounter = 0;
+    this._keyGenerationId = 0;
+    this._generatedRsaLengths = null;
+    this._generatedDsaLengths = null;
+    this._cancelKeyWorker = null;
 
     this._initPaletteDrag();
     this._initCanvasDrop();
     this._initControls();
     this._initMouseMove();
+    window.addEventListener('resize', () => {
+      this.nodes.forEach(node => {
+        node.x = Math.max(0, Math.min(node.el.offsetLeft, this.canvasEl.clientWidth - node.el.offsetWidth));
+        node.y = Math.max(0, Math.min(node.el.offsetTop, this.canvasEl.clientHeight - node.el.offsetHeight));
+        node.el.style.left = `${node.x}px`;
+        node.el.style.top = `${node.y}px`;
+      });
+      this._redrawWires();
+    });
   }
 
   // ── Palette drag ──────────────────────────────────────────────────────────
   _initPaletteDrag() {
     document.querySelectorAll('.palette-node').forEach(el => {
       el.addEventListener('dragstart', e => {
+        const options = this._paletteOptions(el);
+        if (options === null) {
+          e.preventDefault();
+          return;
+        }
         e.dataTransfer.setData('op', el.dataset.op);
-        e.dataTransfer.setData('width', el.dataset.width);
+        e.dataTransfer.setData('width', String(options.width));
+        e.dataTransfer.setData('parameters', JSON.stringify(options.parameters));
+      });
+      el.addEventListener('click', () => {
+        const options = this._paletteOptions(el);
+        if (options === null) return;
+        const offset = (this.nodes.length % 6) * 24;
+        const x = Math.max(0, Math.min(this.canvasEl.clientWidth - 180,
+          (this.canvasEl.clientWidth - 180) / 2 + offset));
+        const y = Math.max(0, Math.min(this.canvasEl.clientHeight - 160, 32 + offset));
+        const nodeId = this._placeNode(el.dataset.op, options.width, x, y, options.parameters);
+        if (nodeId !== undefined) {
+          this._selectNode(nodeId);
+          this.canvasEl.scrollIntoView({ block: 'nearest' });
+        }
       });
     });
+  }
+
+  _paletteOptions(el) {
+    const op = el.dataset.op;
+    if (op === 'SchnorrSign' || op === 'SchnorrVerify' || op === 'Dsa') {
+      const errorEl = document.getElementById('public-key-settings-error');
+      const bytes = document.getElementById('signature-message-bytes').valueAsNumber;
+      const keyBytes = document.getElementById('dsa-key-bytes').valueAsNumber;
+      let error = '';
+      if (!Number.isInteger(bytes) || bytes < 0 || bytes > 8191) {
+        error = 'Signature message size must be a whole number from 0 to 8191 bytes.';
+      } else if (op === 'Dsa' && (!Number.isInteger(keyBytes) || keyBytes < 1 || keyBytes > 8191)) {
+        error = 'DSA DER key size must be a whole number from 1 to 8191 bytes.';
+      }
+      if (error) {
+        errorEl.textContent = error;
+        log(error, 'warn');
+        return null;
+      }
+      errorEl.textContent = '';
+      return { width: bytes * 8, parameters: op === 'Dsa' ? {
+        key_bytes: keyBytes, signature_bytes: Number(document.getElementById('dsa-signature-bytes').value),
+        verify: document.getElementById('dsa-direction').value === 'verify'
+      } : null };
+    }
+    if (op === 'RsaOaep') {
+      const errorEl = document.getElementById('public-key-settings-error');
+      const bytes = document.getElementById('rsa-message-bytes').valueAsNumber;
+      const keyBytes = document.getElementById('rsa-key-bytes').valueAsNumber;
+      const modulusBytes = Number(document.getElementById('rsa-modulus-bits').value) / 8;
+      let error = '';
+      if (!Number.isInteger(bytes) || bytes < 0 || bytes > modulusBytes - 66) {
+        error = `Plaintext size must be a whole number from 0 to ${modulusBytes - 66} bytes for this RSA key.`;
+      } else if (!Number.isInteger(keyBytes) || keyBytes < 1 || keyBytes > 8191) {
+        error = 'RSA DER key size must be a whole number from 1 to 8191 bytes.';
+      }
+      if (error) {
+        errorEl.textContent = error;
+        log(error, 'warn');
+        return null;
+      }
+      errorEl.textContent = '';
+      return { width: bytes * 8, parameters: { modulus_bytes: modulusBytes, key_bytes: keyBytes,
+        decrypt: document.getElementById('rsa-direction').value === 'decrypt' } };
+    }
+    if (op === 'BlockCipher' || op === 'AesGcm') {
+      const errorEl = document.getElementById('symmetric-settings-error');
+      const bytes = document.getElementById('symmetric-message-bytes').valueAsNumber;
+      const aad = document.getElementById('symmetric-aad-bytes').valueAsNumber;
+      const algorithm = document.getElementById('symmetric-algorithm').value;
+      const decrypt = document.getElementById('symmetric-direction').value === 'decrypt';
+      let error = '';
+      if (!Number.isInteger(bytes) || bytes < 0 || bytes > 8191) {
+        error = 'Plaintext size must be a whole number from 0 to 8191 bytes.';
+      } else if (op === 'AesGcm' && (!Number.isInteger(aad) || aad < 0 || aad > 8191)) {
+        error = 'Associated-data size must be a whole number from 0 to 8191 bytes.';
+      } else if (op === 'AesGcm' && !algorithm.startsWith('Aes')) {
+        error = 'GCM requires an AES cipher.';
+      }
+      if (error) {
+        errorEl.textContent = error;
+        log(error, 'warn');
+        return null;
+      }
+      errorEl.textContent = '';
+      const parameters = op === 'AesGcm'
+        ? { algorithm: `${algorithm}Gcm`, aad_bytes: aad, decrypt }
+        : { algorithm, mode: document.getElementById('symmetric-mode').value,
+          padding: document.getElementById('symmetric-padding').value, decrypt };
+      return { width: bytes * 8, parameters };
+    }
+    if (op === 'CaesarText' || op === 'VigenereText') {
+      const errorEl = document.getElementById('classical-settings-error');
+      const bytes = document.getElementById('classical-message-bytes').valueAsNumber;
+      const shift = document.getElementById('caesar-shift').valueAsNumber;
+      const key = document.getElementById('vigenere-key').value;
+      const decrypt = document.getElementById('classical-direction').value === 'decrypt';
+      let error = '';
+      if (!Number.isInteger(bytes) || bytes < 0 || bytes > 8191) {
+        error = 'Message size must be a whole number from 0 to 8191 bytes.';
+      } else if (op === 'CaesarText' && (!Number.isInteger(shift) || shift < 0 || shift > 25)) {
+        error = 'Caesar shift must be a whole number from 0 to 25.';
+      } else if (op === 'VigenereText' && !/^[a-zA-Z]+$/.test(key)) {
+        error = 'Vigenere key must contain only ASCII letters.';
+      }
+      if (error) {
+        errorEl.textContent = error;
+        log(error, 'warn');
+        return null;
+      }
+      errorEl.textContent = '';
+      return { width: bytes * 8, parameters: op === 'CaesarText' ? { shift, decrypt } : { key, decrypt } };
+    }
+    if (!Object.hasOwn(HASH_LABELS, op)) {
+      const width = this._paletteWidth(el);
+      return width === null ? null : { width, parameters: null };
+    }
+
+    const errorEl = document.getElementById('hash-settings-error');
+    const readBytes = (id, minimum, label) => {
+      const value = document.getElementById(id).valueAsNumber;
+      if (!Number.isInteger(value) || value < minimum || value > 8191) {
+        throw new Error(`${label} must be a whole number from ${minimum} to 8191 bytes.`);
+      }
+      return value;
+    };
+    try {
+      const width = readBytes('hash-message-bytes', 0, 'Message size') * 8;
+      let parameters = null;
+      if (op === 'Shake128' || op === 'Shake256') {
+        parameters = { output_bytes: readBytes('hash-output-bytes', 1, 'SHAKE output size') };
+      } else if (op === 'HmacSha256' || op === 'HmacSha256Verify') {
+        parameters = { key_bytes: readBytes('hash-key-bytes', 0, 'HMAC key size') };
+      }
+      errorEl.textContent = '';
+      return { width, parameters };
+    } catch (error) {
+      errorEl.textContent = error.message;
+      log(error.message, 'warn');
+      return null;
+    }
+  }
+
+  _paletteWidth(el) {
+    if (!['Xor', 'And', 'Or', 'Not', 'Add', 'Concat', 'ShiftLeft', 'ShiftRight', 'RotateLeft', 'RotateRight'].includes(el.dataset.op)) {
+      return parseInt(el.dataset.width || '8', 10);
+    }
+    const bytes = document.getElementById('gate-width').valueAsNumber;
+    const errorEl = document.getElementById('gate-width-error');
+    const max = el.dataset.op === 'Concat' ? 4095 : 8191;
+    if (!Number.isInteger(bytes) || bytes < 1 || bytes > max) {
+      errorEl.textContent = `Enter a whole number from 1 to ${max} bytes.`;
+      log(errorEl.textContent, 'warn');
+      return null;
+    }
+    errorEl.textContent = '';
+    return bytes * 8;
   }
 
   // ── Canvas drop ───────────────────────────────────────────────────────────
@@ -71,12 +272,20 @@ export class Sandbox {
       const op    = e.dataTransfer.getData('op');
       const width = parseInt(e.dataTransfer.getData('width') || '8');
       if (!op) return;
+      let parameters = null;
+      try {
+        const data = e.dataTransfer.getData('parameters');
+        if (data) parameters = JSON.parse(data);
+      } catch (error) {
+        log(`Invalid node settings: ${error.message}`, 'warn');
+        return;
+      }
 
       const rect = this.canvasEl.getBoundingClientRect();
       const x = e.clientX - rect.left - 80;
       const y = e.clientY - rect.top  - 40;
 
-      this._placeNode(op, width, x, y);
+      this._placeNode(op, width, x, y, parameters);
     });
   }
 
@@ -87,6 +296,16 @@ export class Sandbox {
     document.getElementById('btn-randomize').addEventListener('click', () => this.randomize());
     document.getElementById('btn-clear-circuit').addEventListener('click', () => this.clear());
     document.getElementById('btn-cancel-wire').addEventListener('click', () => this._cancelWiring());
+    document.getElementById('generate-rsa-keypair').addEventListener('click', () => this._generateKeypair('rsa'));
+    document.getElementById('generate-x25519-keypair').addEventListener('click', () => this._generateKeypair('x25519'));
+    document.getElementById('generate-schnorr-keypair').addEventListener('click', () => this._generateKeypair('schnorr'));
+    document.getElementById('generate-dsa-keypair').addEventListener('click', () => this._generateKeypair('dsa'));
+    document.getElementById('dsa-direction').addEventListener('change', () => this._setGeneratedDsaKeySize());
+    document.getElementById('rsa-direction').addEventListener('change', () => this._setGeneratedRsaKeySize());
+    document.getElementById('rsa-modulus-bits').addEventListener('change', () => this._setGeneratedRsaKeySize());
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && this.wiringFrom) this._cancelWiring();
+    });
 
     document.getElementById('btn-view-json').addEventListener('click', () => {
       document.getElementById('json-content').textContent = this.circuit.to_json();
@@ -103,6 +322,109 @@ export class Sandbox {
         this._selectNode(null);
       }
     });
+  }
+
+  _setGeneratedRsaKeySize() {
+    const sizes = this._generatedRsaLengths;
+    if (!sizes || sizes.bits !== Number(document.getElementById('rsa-modulus-bits').value)) return;
+    const decrypt = document.getElementById('rsa-direction').value === 'decrypt';
+    document.getElementById('rsa-key-bytes').value = decrypt ? sizes.private : sizes.public;
+  }
+
+  _setGeneratedDsaKeySize() {
+    if (!this._generatedDsaLengths) return;
+    const verify = document.getElementById('dsa-direction').value === 'verify';
+    document.getElementById('dsa-key-bytes').value = verify
+      ? this._generatedDsaLengths.public : this._generatedDsaLengths.private;
+  }
+
+  _generateDsaInWorker() {
+    const worker = new Worker(new URL('./public-key-worker.js', import.meta.url), { type: 'module' });
+    return new Promise((resolve, reject) => {
+      const finish = (error, pair) => {
+        worker.terminate();
+        this._cancelKeyWorker = null;
+        if (error) reject(error); else resolve(pair);
+      };
+      this._cancelKeyWorker = () => finish(new Error('DSA key generation cancelled.'));
+      worker.onmessage = event => {
+        if (event.data.error) finish(new Error(event.data.error));
+        else finish(null, event.data.pair);
+      };
+      worker.onerror = event => finish(new Error(event.message || 'DSA key generation worker failed.'));
+      worker.onmessageerror = () => finish(new Error('Could not read the generated DSA keys.'));
+      worker.postMessage('generate-dsa');
+    });
+  }
+
+  async _generateKeypair(kind) {
+    const errorEl = document.getElementById('public-key-settings-error');
+    const statusEl = document.getElementById('public-key-status');
+    const buttons = [
+      document.getElementById('generate-rsa-keypair'),
+      document.getElementById('generate-x25519-keypair'),
+      document.getElementById('generate-schnorr-keypair'),
+      document.getElementById('generate-dsa-keypair')
+    ];
+    const generation = ++this._keyGenerationId;
+    const bits = Number(document.getElementById('rsa-modulus-bits').value);
+    const created = [];
+    buttons.forEach(button => { button.disabled = true; });
+    errorEl.textContent = '';
+    statusEl.textContent = kind === 'dsa' ? 'Generating DSA parameters and keys; this may take a while...' : 'Generating keys...';
+    try {
+      let privateKey, publicKey;
+      if (kind === 'rsa') {
+        if (!globalThis.crypto?.subtle) throw new Error('RSA key generation requires a secure browser context (HTTPS or localhost).');
+        const pair = await crypto.subtle.generateKey({
+          name: 'RSA-OAEP', modulusLength: bits, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256'
+        }, true, ['encrypt', 'decrypt']);
+        if (generation !== this._keyGenerationId) return;
+        const [privateDer, publicDer] = await Promise.all([
+          crypto.subtle.exportKey('pkcs8', pair.privateKey),
+          crypto.subtle.exportKey('spki', pair.publicKey)
+        ]);
+        privateKey = new Uint8Array(privateDer);
+        publicKey = new Uint8Array(publicDer);
+      } else {
+        const pair = kind === 'dsa' ? await this._generateDsaInWorker()
+          : kind === 'schnorr' ? this.circuit.generate_schnorr_keypair()
+          : this.circuit.generate_x25519_keypair();
+        [privateKey, publicKey] = pair.map(bytes => new Uint8Array(bytes));
+      }
+      if (generation !== this._keyGenerationId) return;
+      const label = { rsa: 'RSA', x25519: 'X25519', schnorr: 'Schnorr', dsa: 'DSA' }[kind];
+      for (const [name, data] of [['private', privateKey], ['public', publicKey]]) {
+        if (!data.length || data.length > 8191) throw new Error('Generated key exceeds the supported data-node size.');
+        const x = Math.max(0, (this.canvasEl.clientWidth - 180) / 2 + created.length * 24);
+        const id = this._placeNode('Input', 8, x, 32 + created.length * 120, null, `${label} ${name} key`);
+        if (id === undefined) throw new Error(`Could not add the ${name} key node.`);
+        created.push(id);
+        const node = JSON.parse(this.circuit.to_json()).nodes.find(item => item.id === id);
+        this.circuit.set_source_data(node.outputs[0], data);
+      }
+      if (kind === 'rsa') {
+        this._generatedRsaLengths = { bits, private: privateKey.length, public: publicKey.length };
+        this._setGeneratedRsaKeySize();
+      }
+      if (kind === 'dsa') {
+        this._generatedDsaLengths = { private: privateKey.length, public: publicKey.length };
+        document.getElementById('dsa-signature-bytes').value = '64';
+        this._setGeneratedDsaKeySize();
+      }
+      this._selectNode(created[1]);
+      statusEl.textContent = `${label} key pair added as data nodes.`;
+      log(`${label} key pair generated`, 'info');
+    } catch (error) {
+      if (generation !== this._keyGenerationId) return;
+      created.forEach(id => this._removeNode(id));
+      const message = String(error.message || error);
+      errorEl.textContent = message;
+      statusEl.textContent = '';
+      log(`Could not generate key pair: ${message}`, 'warn');
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
   }
 
   // ── Mouse move — wire preview ──────────────────────────────────────────────
@@ -126,25 +448,46 @@ export class Sandbox {
   }
 
   // ── Place node ────────────────────────────────────────────────────────────
-  _placeNode(opType, width, x, y) {
-    const meta = OP_META[opType];
+  _placeNode(opType, width, x, y, parameters = null, customLabel = null) {
+    const meta = opType === 'BlockCipher' || opType === 'AesGcm'
+      ? symmetricMeta(opType, parameters)
+      : opType === 'RsaOaep'
+        ? { label: `RSA-OAEP ${parameters.decrypt ? 'decrypt' : 'encrypt'}`, colorClass: 'hash',
+          inputs: [parameters.decrypt ? 'Ciphertext' : 'Plaintext', parameters.decrypt ? 'Private key' : 'Public key'],
+          outputs: [parameters.decrypt ? 'Plaintext' : 'Ciphertext'] }
+        : opType === 'Dsa'
+          ? { label: `DSA ${parameters.verify ? 'verify' : 'sign'} (educational)`, colorClass: 'hash',
+            inputs: parameters.verify ? ['Message', 'Public key', 'Signature'] : ['Message', 'Private key'],
+            outputs: [parameters.verify ? 'Valid' : 'Signature'] }
+          : OP_META[opType];
     if (!meta) return;
 
     // Determine JS op argument
     let opArg;
     if (opType === 'SBox') {
       opArg = { SBox: Array.from(AES_SBOX) };
-    } else if (opType === 'Xor') {
-      opArg = { Xor: null };
-    } else if (opType === 'Caesar') {
-      opArg = { Caesar: null };
     } else {
-      opArg = { Vigenere: null };
+      opArg = { [opType]: parameters };
     }
 
     const nodeIdx = this.nodes.length;
-    const name    = `${meta.label}_${++this._nodeIdCounter}`;
-    this.circuit.add_node(name, opArg, width);
+    const name    = `${customLabel || meta.label}_${++this._nodeIdCounter}`;
+    try {
+      this.circuit.add_node(name, opArg, width);
+    } catch (error) {
+      const message = String(error.message || error);
+      log(`Cannot add node: ${message}`, 'warn');
+      if (Object.hasOwn(HASH_LABELS, opType)) {
+        document.getElementById('hash-settings-error').textContent = message;
+      } else if (opType === 'CaesarText' || opType === 'VigenereText') {
+        document.getElementById('classical-settings-error').textContent = message;
+      } else if (opType === 'BlockCipher' || opType === 'AesGcm') {
+        document.getElementById('symmetric-settings-error').textContent = message;
+      } else if (['RsaOaep', 'X25519Public', 'X25519Shared', 'SchnorrPublic', 'SchnorrSign', 'SchnorrVerify', 'Dsa'].includes(opType)) {
+        document.getElementById('public-key-settings-error').textContent = message;
+      }
+      return;
+    }
 
     // Circuit gives us consecutive port IDs — we need to track which node
     // maps to which ports.  The circuit JSON is the ground truth.
@@ -230,7 +573,7 @@ export class Sandbox {
             const hex = Array.from(data).map(b => b.toString(16).padStart(2, '0')).join(' ');
             dot.title = `Value: ${hex}`;
           }
-        } catch (e) { dot.title = `Port ${pId}`; }
+        } catch (e) { dot.title = `Error: ${String(e.message || e)}`; }
       });
       dot.addEventListener('mouseleave', () => {
         dot.title = `Port ${pId}`;
@@ -274,7 +617,7 @@ export class Sandbox {
             const hex = Array.from(data).map(b => b.toString(16).padStart(2, '0')).join(' ');
             dot.title = `Value: ${hex}`;
           }
-        } catch (e) { dot.title = `Port ${pId}`; }
+        } catch (e) { dot.title = `Error: ${String(e.message || e)}`; }
       });
       dot.addEventListener('mouseleave', () => {
         dot.title = `Port ${pId}`;
@@ -299,8 +642,9 @@ export class Sandbox {
 
       e.stopPropagation();
       dragging = true;
-      ox = e.clientX - el.offsetLeft;
-      oy = e.clientY - el.offsetTop;
+      const rect = this.canvasEl.getBoundingClientRect();
+      ox = e.clientX - rect.left - el.offsetLeft;
+      oy = e.clientY - rect.top - el.offsetTop;
 
       this._selectNode(nodeId);
 
@@ -344,6 +688,8 @@ export class Sandbox {
           }
           this.wiringFrom = { portId, el: portEl, nodeId, isOutput };
           portEl.classList.add('wiring-source');
+          this.canvasEl.classList.add('is-wiring');
+          document.getElementById('wire-status-box').classList.add('is-wiring');
           document.getElementById('btn-cancel-wire').style.display = 'block';
           document.getElementById('wire-mode-hint').textContent = 'Click an input port to connect';
           log(`Wiring from port ${portId}...`);
@@ -359,8 +705,9 @@ export class Sandbox {
             return;
           }
 
-          this._addWire(this.wiringFrom.portId, portId);
+          const fromPort = this.wiringFrom.portId;
           this._cancelWiring();
+          this._addWire(fromPort, portId);
         }
       });
     });
@@ -374,7 +721,14 @@ export class Sandbox {
       return;
     }
 
-    this.circuit.add_connection(fromPort, toPort);
+    try {
+      this.circuit.add_connection(fromPort, toPort);
+    } catch (error) {
+      const message = String(error);
+      document.getElementById('wire-mode-hint').textContent = message;
+      log(message, 'warn');
+      return;
+    }
 
     const pathEl = document.createElementNS('http://www.w3.org/2000/svg','path');
     pathEl.classList.add('wire');
@@ -398,12 +752,9 @@ export class Sandbox {
     const idx = this.wires.findIndex(w => w.fromPort === fromPort && w.toPort === toPort);
     if (idx === -1) return;
 
+    this.circuit.remove_connection(fromPort, toPort);
     this.wires[idx].path.remove();
     this.wires.splice(idx, 1);
-
-    // Update circuit (not exposed directly, but we can rebuild... for now just track locally)
-    // If your CircuitWasm exposes remove_connection, call it here:
-    // this.circuit.remove_connection(fromPort, toPort);
 
     this._markPortConnected(fromPort, this.wires.some(w => w.fromPort === fromPort));
     this._markPortConnected(toPort,   this.wires.some(w => w.toPort === toPort));
@@ -425,11 +776,16 @@ export class Sandbox {
 
     const n = this.nodes[idx];
 
-    // Remove all wires connected to this node's ports
+    this.circuit.remove_node(nodeId);
+    if (this.wiringFrom?.nodeId === nodeId) this._cancelWiring();
+
     const allPortIds = Object.keys(n.portEls).map(Number);
+    const affectedPorts = new Set();
     this.wires = this.wires.filter(w => {
       if (allPortIds.includes(w.fromPort) || allPortIds.includes(w.toPort)) {
         w.path.remove();
+        affectedPorts.add(w.fromPort);
+        affectedPorts.add(w.toPort);
         return false;
       }
       return true;
@@ -437,6 +793,10 @@ export class Sandbox {
 
     n.el.remove();
     this.nodes.splice(idx, 1);
+
+    affectedPorts.forEach(portId => this._markPortConnected(
+      portId, this.wires.some(w => w.fromPort === portId || w.toPort === portId)
+    ));
 
     if (this.selectedNode === nodeId) this._selectNode(null);
 
@@ -472,8 +832,10 @@ export class Sandbox {
       this._wirePreview.remove();
       this._wirePreview = null;
     }
+    this.canvasEl.classList.remove('is-wiring');
+    document.getElementById('wire-status-box').classList.remove('is-wiring');
     document.getElementById('btn-cancel-wire').style.display = 'none';
-    document.getElementById('wire-mode-hint').textContent = 'Click a port to start wiring';
+    document.getElementById('wire-mode-hint').textContent = 'Click an output port to start wiring';
   }
 
   // ── Wire path geometry ────────────────────────────────────────────────────
@@ -521,7 +883,16 @@ export class Sandbox {
       log('No nodes to evaluate', 'warn');
       return;
     }
-    this.circuit.iterate();
+    try {
+      this.circuit.iterate();
+    } catch (error) {
+      log(`Evaluation failed: ${String(error.message || error)}`, 'warn');
+      if (this.selectedNode !== null) {
+        const n = this.nodes.find(n => n.id === this.selectedNode);
+        if (n) this.inspector.inspect(this.selectedNode, n);
+      }
+      return;
+    }
     this.stepCount++;
     document.getElementById('tb-step-count').textContent = this.stepCount;
     log(`Step ${this.stepCount} — evaluated ${this.nodes.length} node(s)`, 'info');
@@ -543,7 +914,16 @@ export class Sandbox {
   }
 
   runAll() {
-    this.circuit.run_rounds(3);
+    try {
+      this.circuit.run_rounds(3);
+    } catch (error) {
+      log(`Evaluation failed: ${String(error.message || error)}`, 'warn');
+      if (this.selectedNode !== null) {
+        const n = this.nodes.find(n => n.id === this.selectedNode);
+        if (n) this.inspector.inspect(this.selectedNode, n);
+      }
+      return;
+    }
     this.stepCount += 3;
     document.getElementById('tb-step-count').textContent = this.stepCount;
     log('Ran 3 rounds of evaluation', 'info');
@@ -561,14 +941,15 @@ export class Sandbox {
     }
     // Randomize all input ports (those with no incoming wire)
     const connectedInputs = new Set(this.wires.map(w => w.toPort));
+    const ports = JSON.parse(this.circuit.to_json()).ports;
 
     this.nodes.forEach(n => {
       Object.entries(n.portEls).forEach(([portId, el]) => {
         const pid = parseInt(portId);
         const isInput = el.dataset.isOutput === 'false';
         if (isInput && !connectedInputs.has(pid)) {
-          // Generate random bytes via pull_data with random set
-          const bytes = crypto.getRandomValues(new Uint8Array(1));
+          const port = ports.find(p => p.id === pid);
+          const bytes = crypto.getRandomValues(new Uint8Array(Math.ceil(port.width / 8)));
           this.circuit.set_port_data(pid, bytes);
         }
       });
@@ -582,7 +963,12 @@ export class Sandbox {
   }
 
   clear() {
-    // Remove all node DOM elements and wires
+    this._keyGenerationId++;
+    if (this._cancelKeyWorker) this._cancelKeyWorker();
+    this._generatedRsaLengths = null;
+    this._generatedDsaLengths = null;
+    document.getElementById('public-key-status').textContent = '';
+    this.nodes.forEach(n => this.circuit.remove_node(n.id));
     this.nodes.forEach(n => n.el.remove());
     this.wires.forEach(w => w.path.remove());
     this.nodes = [];

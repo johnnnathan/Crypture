@@ -4,6 +4,8 @@
 // about any specific cipher, so it never has to change when a new
 // chapter is added.
 
+import { renderMath } from './math.js';
+
 export function parseHexByte(str) {
   const clean = String(str).trim().replace(/^0x/i, '').replace(/\s/g, '');
   if (!/^[0-9a-fA-F]{1,2}$/.test(clean)) return null;
@@ -51,6 +53,7 @@ export function keywordMatch(raw, keywords, minLength = 8) {
 export function showFeedback(el, correct, message) {
   if (!el) return;
   el.textContent = (correct ? '✓ ' : '✗ ') + message;
+  renderMath(el);
   el.className = 'ex-feedback ' + (correct ? 'ok' : 'err');
   el.style.display = 'block';
 }

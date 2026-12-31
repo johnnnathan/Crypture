@@ -67,7 +67,7 @@ export const rsaPracticeChapter = {
           check: (parsedValue) => ({
             correct: parsedValue === 'malleability',
             message: parsedValue === 'malleability'
-              ? '🎉 Correct! Textbook RSA is multiplicative malleable: (m₁m₂)^d = m₁^d * m₂^d mod n.'
+              ? '🎉 Correct! Textbook RSA is multiplicative malleable: $(m_1 m_2)^d \\equiv m_1^d \\cdot m_2^d \\pmod n$.'
               : 'Incorrect. Consider how multiplication inside the exponent behaves.'
           })
         }
@@ -90,6 +90,7 @@ export const rsaPracticeChapter = {
                 <div class="ex-data-row"><span>Public Exponent (e):</span><span class="accent" id="py-rsa-e">—</span></div>
               </div>
               <p class="ex-p hint" style="margin-top: 8px;">Calculate the private decryption exponent d = e⁻¹ mod φ(n).</p>
+              <p class="ex-p hint" style="margin-top: 8px;">⚠️ For education only: primes this small are trivial to factor. Never protect real data with keys like these, and never enter a real private key here.</p>
               <div class="ex-input-row" style="margin-top: 12px;">
                 <span class="ex-input-label">d =</span>
                 <input id="py-rsa-input" class="ex-text-input" type="text" placeholder="Private exponent..." style="width: 200px;" />
@@ -110,14 +111,15 @@ export const rsaPracticeChapter = {
         const btnEl = page.querySelector('#py-rsa-submit');
         const fbEl = page.querySelector('#py-rsa-fb');
 
+        // Every learner gets the same numbers for now; vary this seed to vary them.
         const seed = 437;
         const challengeId = 'rsa-private-key-challenge';
 
         try {
           const payload = await loadPythonChallenge(challengeId, seed);
-          pEl.textContent = payload.p || '19';
-          qEl.textContent = payload.q || '23';
-          eEl.textContent = payload.e || '7';
+          pEl.textContent = payload.p;
+          qEl.textContent = payload.q;
+          eEl.textContent = payload.e;
 
           loadingEl.style.display = 'none';
           contentEl.style.display = 'block';
@@ -128,9 +130,15 @@ export const rsaPracticeChapter = {
             fbEl.className = 'ex-feedback';
             fbEl.textContent = 'Evaluating in Python engine...';
 
-            const result = await submitPythonChallenge(challengeId, seed, userAnswer);
-            fbEl.textContent = result.message;
-            fbEl.className = result.correct ? 'ex-feedback success' : 'ex-feedback error';
+            try {
+              const result = await submitPythonChallenge(challengeId, seed, userAnswer);
+              if (result.error) throw new Error(result.error);
+              fbEl.textContent = result.message;
+              fbEl.className = result.correct ? 'ex-feedback success' : 'ex-feedback error';
+            } catch (err) {
+              fbEl.textContent = `❌ Could not check your answer: ${err.message}`;
+              fbEl.className = 'ex-feedback error';
+            }
           });
         } catch (err) {
           loadingEl.textContent = `❌ Error initializing Python challenge: ${err.message}`;

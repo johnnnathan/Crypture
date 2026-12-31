@@ -127,15 +127,15 @@ export const hashTheory = {
           <ul class="ex-list">
             <li>
               <strong>1. Preimage Resistance (One-Way Property):</strong>
-              Given a hash output $H$, it is computationally infeasible to find any original input $M$ such that $\text{Hash}(M) = H$.
+              Given a hash output $H$, it is computationally infeasible to find any original input $M$ such that $\\text{Hash}(M) = H$.
             </li>
             <li>
               <strong>2. Second Preimage Resistance (Weak Collision Resistance):</strong>
-              Given an input $M_1$, it is computationally infeasible to find a different input $M_2 \neq M_1$ such that $\text{Hash}(M_1) = \text{Hash}(M_2)$.
+              Given an input $M_1$, it is computationally infeasible to find a different input $M_2 \\neq M_1$ such that $\\text{Hash}(M_1) = \\text{Hash}(M_2)$.
             </li>
             <li>
               <strong>3. Collision Resistance (Strong Collision Resistance):</strong>
-              It is computationally infeasible to find <em>any</em> two distinct inputs $M_1$ and $M_2$ such that $\text{Hash}(M_1) = \text{Hash}(M_2)$.
+              It is computationally infeasible to find <em>any</em> two distinct inputs $M_1$ and $M_2$ such that $\\text{Hash}(M_1) = \\text{Hash}(M_2)$.
             </li>
           </ul>
         </div>
@@ -172,7 +172,7 @@ export const hashTheory = {
         <p class="ex-p">Most classic hash functions (including MD5, SHA-1, and the SHA-2 family) process arbitrary-length messages using the <strong>Merkle–Damgård construction</strong>:</p>
         <ol class="ex-list">
           <li><strong>Padding:</strong> The message is appended with padding bits and a binary representation of its original length, ensuring the total length is a multiple of a fixed block size (e.g., 512 bits).</li>
-          <li><strong>Block Splitting:</strong> The padded message is divided into sequential blocks: $M_1, M_2, \dots, M_k$.</li>
+          <li><strong>Block Splitting:</strong> The padded message is divided into sequential blocks: $M_1, M_2, \\dots, M_k$.</li>
           <li><strong>Compression Function:</strong> An initial internal state (Initialization Vector, $IV$) is updated sequentially by a compression function $f$: $H_i = f(H_{i-1}, M_i)$.</li>
         </ol>
       `,
@@ -186,7 +186,7 @@ export const hashTheory = {
       rows: [
         ['<strong>MD5</strong>', '128 bits (16 B)', '512 bits (64 B)', '64 rounds (4 operations: F, G, H, I)', '<strong>Cryptographically Broken</strong> (collisions in seconds)'],
         ['<strong>SHA-1</strong>', '160 bits (20 B)', '512 bits (64 B)', '80 rounds', '<strong>Broken</strong> (practical collision attacks demonstrated)'],
-        ['<strong>SHA-256</strong>', '256 bits (32 B)', '512 bits (64 B)', '64 rounds ($\Sigma, \sigma$, Ch, Maj)', '<strong>Secure</strong> (standard industrial default)'],
+        ['<strong>SHA-256</strong>', '256 bits (32 B)', '512 bits (64 B)', '64 rounds ($\\Sigma, \\sigma$, Ch, Maj)', '<strong>Secure</strong> (standard industrial default)'],
         ['<strong>SHA-512</strong>', '512 bits (64 B)', '1024 bits (128 B)', '80 rounds (64-bit words)', '<strong>Secure</strong> (high-performance on 64-bit platforms)'],
       ],
     },
@@ -323,7 +323,7 @@ export const hashTheory = {
         {
           num: '5.2',
           title: 'Hash Property Identification',
-          bodyHtml: `<p class="ex-p">Which security property specifies that it should be practically impossible to find <em>any two distinct inputs</em> $M_1 \neq M_2$ that yield the exact same digest?</p>`,
+          bodyHtml: `<p class="ex-p">Which security property specifies that it should be practically impossible to find <em>any two distinct inputs</em> $M_1 \\neq M_2$ that yield the exact same digest?</p>`,
           input: {
             type: 'mc',
             options: [

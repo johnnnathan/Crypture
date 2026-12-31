@@ -6,11 +6,17 @@ The engine is written in Rust under [`crypto-engine/`](../crypto-engine/) and bu
 
 ## How a circuit runs
 
-Most circuit behavior is in [`src/node.rs`](../crypto-engine/src/node.rs). It defines the available operations, their ports and widths, and how nodes and connections form a circuit. The current operations include XOR, substitution, Caesar, and Vigenere.
+Most circuit behavior is in [`src/node.rs`](../crypto-engine/src/node.rs). It defines the available operations, their ports and widths, and how nodes and connections form a circuit. The current operations include data input, logic gates, substitution, byte-based shifts, hashes, and HMAC-SHA-256. The [operation inventory](circuit-operations.md) maps lesson concepts to the current sandbox and possible future additions.
 
-When the browser asks for an output, the engine follows its connections back through the circuit to obtain the inputs it needs, then evaluates the operations along the way. It supports repeated rounds for feedback and uses recursion guards for cycles. Ports have fixed widths: a value with the wrong number of bytes is rejected rather than replacing the existing value.
+The separate [`src/symmetric.rs`](../crypto-engine/src/symmetric.rs) module provides AES, DES, double DES, block modes, and AES-GCM for the sandbox. Decryption reports invalid padding, unexpected plaintext length, or failed authentication instead of returning a result. The circuit propagates those errors to dependent nodes and clears affected outputs; the inspector shows the error rather than displaying stale plaintext.
 
-The same file exposes a browser-facing interface to the circuit. [`main.js`](../frontend/app/main.js) starts the engine, and [`sandbox.js`](../frontend/app/sandbox.js) uses it as learners add and connect operations. The inspector reads and changes values through that interface. The visible editor and the engine are separate pieces of state: the Rust circuit has removal operations, but they are not currently exposed to the browser, so removing a visible node or wire does not remove it from the engine.
+[`src/public_key.rs`](../crypto-engine/src/public_key.rs) supplies RSA-OAEP and X25519 operations. The browser generates RSA key pairs, while the engine generates X25519 pairs; generated keys become data nodes. RSA-OAEP encryption is randomized, so the circuit retains its result while its inputs are unchanged rather than encrypting again whenever the inspector refreshes. Invalid keys, failed decryption, and non-contributory X25519 peers are reported as errors and invalidate dependent outputs.
+
+[`src/public_signatures.rs`](../crypto-engine/src/public_signatures.rs) supplies BIP-340 Schnorr and DSA signing and verification. The circuit also retains randomized signatures until their inputs or wiring change. DSA uses SHA-256 and DER-encoded keys; generation of its parameters runs in a browser worker because it can be slow. Signature verification outputs one byte and reports malformed inputs as errors.
+
+When the browser asks for an output, the engine follows its connections back through the circuit to obtain the inputs it needs, then evaluates the operations along the way. It supports repeated rounds for feedback and uses recursion guards for cycles. Operation ports have fixed widths; a data input changes its output width to fit its value. Wires require matching widths, and an input accepts one wire. If a data-size change conflicts with a connected input, the change is rejected until the wire is removed.
+
+The same file exposes a browser-facing interface to the circuit. [`main.js`](../frontend/app/main.js) starts the engine, and [`sandbox.js`](../frontend/app/sandbox.js) uses it as learners add, connect, and remove operations. The inspector reads and changes values through that interface. The visible editor and engine keep their separate states in sync when a node or wire is removed or the canvas is cleared.
 
 ## Where to make changes
 
@@ -26,4 +32,4 @@ The rebuild copies generated browser files into the frontend. Edit the Rust sour
 
 ## Checking changes
 
-Run `bash tools/test_engine.sh` from the repository root. It runs the circuit engine's Rust tests, including calculations, propagation, serialization, cycles, and node removal. These tests do not verify that the browser editor and circuit remain synchronized, so check the sandbox manually when changing their interaction.
+Run `bash tools/test_engine.sh` from the repository root. It runs the circuit engine's Rust tests, including calculations, propagation, serialization, cycles, and node removal. Also run the browser tests when changing how the sandbox and circuit interact.

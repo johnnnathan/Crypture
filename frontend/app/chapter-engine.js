@@ -2,6 +2,7 @@ import {
   parseBinaryByte, parseHexByte, parseIntLoose, parseTextExact,
   showFeedback, clearFeedback,
 } from './exercise-kit.js';
+import { renderMath } from './math.js';
 
 // ── Default Parsers ───────────────────────────────────────────────────────
 
@@ -270,6 +271,7 @@ function wireExerciseGroup(container, chapter, blockIdx, b, kit) {
     if (rerollBtn && typeof item.reroll === 'function') {
       rerollBtn.addEventListener('click', () => {
         item.reroll(cardEl);
+        renderMath(cardEl);
       });
     }
 
@@ -387,6 +389,8 @@ export function buildChapterScreen(chapter, kit, chapters = []) {
   });
 
   if (typeof chapter.onMount === 'function') chapter.onMount(page, kit);
+
+  renderMath(page);
 
   return screen;
 }

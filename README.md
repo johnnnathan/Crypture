@@ -23,7 +23,7 @@ The source for these pieces lives in separate folders. Build scripts prepare cop
    ./tools/install.sh
    source .venv/bin/activate
    ```
-2. **Build Wasm and Python challenge bundles**:
+2. **Build Wasm and Python challenge bundles, and download KaTeX** (used for formulas; needs an internet connection and `curl`):
    ```bash
    ./tools/setup.sh
    ```
@@ -53,7 +53,7 @@ python tools/test_server.py          # Playwright smoke test (requires server on
 
 ## Important Warnings
 
-- **Generated & copied artifacts**: Never edit `*/target/`, `*/pkg/`, `frontend/app/crypto_engine_pkg/`, `frontend/app/chapters/challenges_pkg/`, `frontend/app/chapters/python_engine/`, or `challenge-engine/python/challenges.json` by hand. Rebuild them with `./tools/setup.sh` or the individual `tools/build_*.sh` scripts.
+- **Generated & copied artifacts**: Never edit `*/target/`, `*/pkg/`, `frontend/app/crypto_engine_pkg/`, `frontend/app/chapters/challenges_pkg/`, `frontend/app/chapters/python_engine/`, `frontend/app/vendor/`, or `challenge-engine/python/challenges.json` by hand. Recreate them with `./tools/setup.sh` or the individual `tools/build_*.sh` and `tools/fetch_katex.sh` scripts.
 - **Runtime config**: `tools/run_server.sh` overwrites `frontend/app/config.js` on each run.
 
 ## Project Layout & Documentation

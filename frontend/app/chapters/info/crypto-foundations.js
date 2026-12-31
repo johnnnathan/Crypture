@@ -59,8 +59,8 @@ export const cryptoFoundations = {
         ['<code>P</code> or <code>M</code>', 'Plaintext / Message', '<code>"HELLO"</code> or <code>0x48 0x45</code>'],
         ['<code>C</code>', 'Ciphertext', '<code>0xA3 0x1F</code>'],
         ['<code>K</code>', 'Secret Key', '<code>0x3F</code>'],
-        ['<code>E_K(P)</code>', 'Encrypt P using key K', '<code>E_K("HELLO")</code>'],
-        ['<code>D_K(C)</code>', 'Decrypt C using key K', '<code>D_K(C) = P</code>'],
+        ['<code>E<sub>K</sub>(P)</code>', 'Encrypt P using key K', '<code>E<sub>K</sub>("HELLO")</code>'],
+        ['<code>D<sub>K</sub>(C)</code>', 'Decrypt C using key K', '<code>D<sub>K</sub>(C) = P</code>'],
         ['<code>⊕</code>', 'Bitwise XOR operation', '<code>1 ⊕ 0 = 1</code>'],
         ['<code>||</code>', 'Concatenation', '<code>"A" || "B" = "AB"</code>'],
       ],
@@ -76,12 +76,12 @@ export const cryptoFoundations = {
           title: 'Encryption Inverse Property',
           bodyHtml: `<p class="ex-p">If Alice encrypts plaintext $P$ with key $K$ to get $C = E_K(P)$, what operation must Bob perform on $C$ to recover $P$?</p>`,
           input: { type: 'mc', options: [
-            { label: 'E_K(C)', value: 'enc' },
-            { label: 'D_K(C)', value: 'dec' },
-            { label: 'C ⊕ P', value: 'xor' },
+            { label: '$E_K(C)$', value: 'enc' },
+            { label: '$D_K(C)$', value: 'dec' },
+            { label: '$C \\oplus P$', value: 'xor' },
           ]},
           check: (val) => val === 'dec'
-            ? { correct: true, message: 'Correct! Decrypting the ciphertext with the same key restores the original plaintext: D_K(C) = P.' }
+            ? { correct: true, message: 'Correct! Decrypting the ciphertext with the same key restores the original plaintext: $D_K(C) = P$.' }
             : { correct: false, message: 'Not quite. Decryption D using key K is the inverse function of encryption E.' },
         },
         {

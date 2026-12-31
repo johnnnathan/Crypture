@@ -185,6 +185,8 @@
   min-width: 0; overflow-wrap: anywhere;
 }
 .ex-formula { font-family: var(--font-mono); font-size: 13px; color: var(--accent); margin-bottom: 4px; letter-spacing: 0.5px; }
+/* Math keeps its own letterforms inside uppercase or letter-spaced text. */
+.katex { font-size: 1.12em; text-transform: none; letter-spacing: normal; }
 .ex-formula-note { font-size: 11px; color: var(--text-secondary); line-height: 1.6; margin-top: 6px; }
 
 /* ── Tables ─────────────────────────────────────── */

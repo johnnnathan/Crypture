@@ -6,6 +6,7 @@
   <title>Chapter Authoring Studio</title>
   
   <!-- 1. Load external stylesheet FIRST so internal styles can override it -->
+  <link rel="stylesheet" href="./vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="style/base.css" />
 
   <style>
@@ -283,6 +284,8 @@
   </div>
 </div>
 
+<script defer src="./vendor/katex/katex.min.js"></script>
+<script defer src="./vendor/katex/auto-render.min.js"></script>
 <script type="module">
   import { buildChapterScreen } from './chapter-engine.js';
 
