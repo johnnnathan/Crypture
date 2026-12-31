@@ -50,6 +50,12 @@ impl ChallengeStruct {
             return Err("Ciphertext length must be a multiple of 16 bytes".into());
         }
 
+        // Otherwise the endpoint would simply decrypt the flag for the learner.
+        let target = hex::decode(&self.ciphertext).map_err(|_| "Invalid target")?;
+        if ct_bytes.chunks(16).any(|block| target.chunks(16).any(|t| t == block)) {
+            return Err("Refused: this ciphertext contains a block of the captured flag message. Use a block from the encryption oracle instead.".into());
+        }
+
         let cipher = Aes128::new(&self.key.into());
         let mut out = vec![0u8; ct_bytes.len()];
 
@@ -117,7 +123,7 @@ impl Challenge for ChallengeStruct {
         } else {
             ValidationResult {
                 correct: false,
-                message: "Incorrect flag. Construct C1 || 0 || C1 to recover KEY = P1 ⊕ P3.".into(),
+                message: "Incorrect flag. Encrypt a block of your own to get C1, then decrypt C1 || 0 || C1 to recover KEY = P1 ⊕ P3.".into(),
             }
         }
     }
@@ -145,4 +151,38 @@ pub fn oracle_decrypt_iv_key(seed: u64, ct_hex: &str) -> Result<String, JsValue>
 pub fn check_iv_key_flag(seed: u64, input: &str) -> JsValue {
     let ch = ChallengeStruct::generate(seed);
     serde_wasm_bindgen::to_value(&ch.check(input)).unwrap()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cbc::cipher::BlockModeDecrypt;
+
+    fn unhex(text: &str) -> Vec<u8> {
+        hex::decode(text).unwrap()
+    }
+
+    #[test]
+    fn key_recovery_attack_reveals_the_flag() {
+        let challenge = ChallengeStruct::generate(1337);
+        let c1 = challenge.oracle_encrypt(&"00".repeat(16)).unwrap()[..32].to_string();
+        let plain = unhex(&challenge.oracle_decrypt(&format!("{c1}{}{c1}", "00".repeat(16))).unwrap());
+        let key: [u8; 16] = std::array::from_fn(|i| plain[i] ^ plain[32 + i]);
+
+        let mut target = unhex(&challenge.ciphertext);
+        let flag = cbc::Decryptor::<Aes128>::new(&key.into(), &key.into())
+            .decrypt_padded::<Pkcs7>(&mut target)
+            .unwrap();
+        assert!(challenge.check(std::str::from_utf8(flag).unwrap()).correct);
+    }
+
+    #[test]
+    fn decryption_endpoint_does_not_reveal_the_flag_directly() {
+        let challenge = ChallengeStruct::generate(1337);
+        assert!(challenge.oracle_decrypt(&challenge.ciphertext).is_err());
+        for block in 0..challenge.ciphertext.len() / 32 {
+            let stolen = &challenge.ciphertext[block * 32..(block + 1) * 32];
+            assert!(challenge.oracle_decrypt(&format!("{}{stolen}", "11".repeat(16))).is_err());
+        }
+    }
 }

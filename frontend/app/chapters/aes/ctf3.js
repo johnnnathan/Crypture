@@ -24,7 +24,8 @@ export const aesIvKeyCtf = {
       html: `
         <p class="ex-p">The server uses the secret AES key directly as the Initialization Vector (<code>IV = Key</code>).</p>
         <p class="ex-p"><strong>Vulnerability Concept:</strong></p>
-        <p class="ex-p">Construct a 3-block ciphertext: <code>C' = C<sub>1</sub> || 0<sub>16</sub> || C<sub>1</sub></code> and pass it to the decryption endpoint.</p>
+        <p class="ex-p">Encrypt a message of your own and take the first 16-byte block of the result as <code>C<sub>1</sub></code>. Construct the 3-block ciphertext <code>C' = C<sub>1</sub> || 0<sub>16</sub> || C<sub>1</sub></code> and pass it to the decryption endpoint.</p>
+        <p class="ex-p">The endpoint recognizes the captured flag message and refuses any ciphertext that contains one of its blocks. Once you have the key, decrypt the flag yourself with any AES-CBC tool.</p>
       `,
     },
     {
@@ -87,7 +88,6 @@ export const aesIvKeyCtf = {
       title: 'Flag Submission',
       items: [
         {
-          num: '4.IVKEY',
           title: 'Submit Recovered Flag',
           input: { type: 'text', placeholder: 'FLAG{...}', width: '320px' },
           parse: (raw) => raw.trim(),
