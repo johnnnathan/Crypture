@@ -2,7 +2,7 @@
    CRYPTOCIRCUIT — Base: variables, reset, screens, topbar, modals
 ═══════════════════════════════════════════════════ */
 
-@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;600;900&family=IBM+Plex+Mono:wght@300;400;500&display=swap');
+@import url('./fonts.css');
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
