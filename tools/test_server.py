@@ -70,7 +70,7 @@ class TestEngineInitialization(unittest.TestCase):
                     runPython(code) {
                         if (code.includes('get_challenge_payload')) {
                             if (code.includes('rsa-private-key-challenge')) {
-                                return JSON.stringify({error: 'Unknown challenge'});
+                                return JSON.stringify({result: {p: 11, q: 13, e: 7}});
                             }
                             return JSON.stringify({result: {ciphertext: 'example'}});
                         }
@@ -122,11 +122,57 @@ class TestEngineInitialization(unittest.TestCase):
                 has_text="RSA Cryptosystem — Theory & Walkthrough").click()
             page.locator(".item-title").filter(
                 has_text="RSA Cryptosystem — Practice & Engine Challenges").click()
-            page.locator("#py-rsa-loading").wait_for(state="visible")
-            page.wait_for_function(
-                "document.querySelector('#py-rsa-loading').textContent.includes('Unknown challenge')")
-            self.assertFalse(page.locator("#py-rsa-content").is_visible())
+            page.locator("#py-rsa-content").wait_for(state="visible")
+            self.assertFalse(page.locator("#py-rsa-loading").is_visible())
+            self.assertEqual([page.locator(f"#py-rsa-{name}").inner_text() for name in "pqe"],
+                             ["11", "13", "7"])
+            page.locator("#py-rsa-input").fill("103")
+            page.locator("#py-rsa-submit").click()
+            page.locator("#py-rsa-fb.success").wait_for(state="visible")
+            self.assertEqual(page.locator("#py-rsa-fb").inner_text(), "accepted")
 
+            browser.close()
+
+    def test_rsa_practice_reports_python_errors(self):
+        mock_pyodide = """
+            export async function loadPyodide() {
+                return {
+                    FS: { mkdirTree() {}, writeFile() {} },
+                    globals: { set() {} },
+                    async runPythonAsync() {},
+                    runPython(code) {
+                        if (code.includes('get_challenge_payload') && !FAIL_LOAD) {
+                            return JSON.stringify({result: {p: 11, q: 13, e: 7}});
+                        }
+                        return JSON.stringify({error: 'Simulated failure'});
+                    }
+                };
+            }
+        """
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            for fail_load in (True, False):
+                with self.subTest(fail_load=fail_load):
+                    page = browser.new_page()
+                    body = mock_pyodide.replace("FAIL_LOAD", json.dumps(fail_load))
+                    page.route("**/pyodide/v0.25.0/full/pyodide.mjs",
+                               lambda route, _, body=body: route.fulfill(
+                                   status=200, content_type="application/javascript", body=body))
+                    page.goto(BASE_URL)
+                    page.wait_for_selector("#wasm-status-text:has-text('core engines ready')")
+                    page.locator("#btn-open-exercises").click()
+                    page.evaluate(
+                        "document.querySelector('[data-chapter-id=\"rsa-practice\"]').click()")
+                    if fail_load:
+                        page.locator("#py-rsa-loading").filter(
+                            has_text="Simulated failure").wait_for(state="visible")
+                        self.assertFalse(page.locator("#py-rsa-content").is_visible())
+                    else:
+                        page.locator("#py-rsa-input").fill("103")
+                        page.locator("#py-rsa-submit").click()
+                        page.locator("#py-rsa-fb.error").filter(
+                            has_text="Simulated failure").wait_for(state="visible")
+                    page.close()
             browser.close()
 
 
@@ -141,7 +187,7 @@ class TestChapterLayout(unittest.TestCase):
                     async runPythonAsync() {},
                     runPython(code) {
                         if (code.includes('rsa-private-key-challenge')) {
-                            return JSON.stringify({error: 'Unknown challenge'});
+                            return JSON.stringify({result: {p: 11, q: 13, e: 7}});
                         }
                         if (code.includes('get_challenge_payload')) {
                             return JSON.stringify({result: {iv_hex: '00'.repeat(16),

@@ -10,7 +10,7 @@ The sandbox becomes available as soon as the circuit engine is ready; lessons be
 
 Python challenges start a browser-based Python environment called Pyodide only when first needed, so its download and initialization do not delay the menu or other lessons. The first Python challenge may show a loading message while it starts. Pyodide is downloaded from a CDN and loads its challenge files from paths starting at the site's root, so offline use and hosting under a subdirectory need additional work. Concurrent Python requests share the same initialization; if setup fails, a later request can retry. A failed module download may require a page reload.
 
-The RSA practice page currently requests a Python challenge that is not present in the registry. It reports the error rather than substituting a local answer check.
+The RSA practice page asks a Python challenge for toy key parameters and has it check the learner's private exponent. The page passes a fixed seed, so every learner currently sees the same numbers. If Python cannot load the challenge or check an answer, the page reports the error rather than substituting local values.
 
 Once the engines have started, [`exercises.js`](../frontend/app/exercises.js) collects the available lesson groups. [`chapter-engine.js`](../frontend/app/chapter-engine.js) builds the menu and creates each lesson screen when it is first opened. This separation lets lesson authors focus mostly on content while the chapter engine supplies the common navigation and layout.
 

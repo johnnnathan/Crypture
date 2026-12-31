@@ -29,7 +29,15 @@ bash tools/test_engine.sh
 (cd challenge-engine && cargo test)
 ```
 
-The first command tests only the circuit engine. The second runs the challenge engine's own tests; neither it nor the first command is currently run by the browser CI workflow.
+The Python challenges have a quick check that needs no server or browser. It confirms that every Python challenge a lesson requests exists, and tests the RSA challenge across many seeds:
+
+```bash
+python tools/test_python_challenges.py
+```
+
+The browser CI workflow runs this check before it builds the engines.
+
+Of the two Rust commands, the first tests only the circuit engine. The second runs the challenge engine's own tests; neither it nor the first command is currently run by the browser CI workflow.
 
 [`test_server.py`](../tools/test_server.py) checks that the core engines start without loading Python, the sandbox remains usable if the challenge engine fails, and deferred Python initialization is shared and can recover from a setup failure. It also checks chapter layouts and sandbox controls at narrow screen widths, challenge feedback styling, and sandbox deletion. Its Python checks use a simulated runtime; it does not test the content of every lesson. It needs a server already running on port 8000 and Playwright's Chromium browser installed in the active environment:
 

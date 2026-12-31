@@ -1,5 +1,6 @@
 [
   "maccelijk.py",
   "padding_oracle.py",
-  "test_challenge.py"
+  "test_challenge.py",
+  "rsa_private_key.py"
 ]
