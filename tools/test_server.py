@@ -225,12 +225,16 @@ class TestChapterLayout(unittest.TestCase):
                         return {id: item.dataset.chapterId,
                                 overflow: panel.scrollWidth - panel.clientWidth,
                                 navOverflow: nav.scrollWidth - nav.clientWidth,
+                                navSpill: Math.max(...[...nav.children].map(
+                                    child => child.getBoundingClientRect().bottom))
+                                    - nav.getBoundingClientRect().bottom,
                                 clipped};
                     })""")
                 self.assertGreater(len(results), 20)
                 self.assertEqual([result for result in results if result.get("missing")
                                   or result.get("overflow", 0) > 1
                                   or result.get("navOverflow", 0) > 1
+                                  or result.get("navSpill", 0) > 0
                                   or result.get("clipped")], [], f"Viewport {width}px")
 
             page.evaluate("document.querySelector('[data-chapter-id=\"sha1-collision-extension\"]').click()")

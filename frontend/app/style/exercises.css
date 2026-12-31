@@ -485,6 +485,8 @@
   .ex-card-body { min-width: 0; padding: 16px; }
   .ex-card-arrow { padding: 0 12px; }
   .screen[id^="screen-ch-"] > .topbar { height: auto; min-height: var(--topbar-h); flex-wrap: wrap; }
+  /* A full-height back button would keep the bar from growing with its rows. */
+  .screen[id^="screen-ch-"] .tb-back { height: auto; min-height: 32px; }
   .screen[id^="screen-ch-"] .tb-title {
     flex: 1 1 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
