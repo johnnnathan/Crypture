@@ -79,7 +79,7 @@ export const schnorrPractice = {
         createDynamicExercise({
           num: 'P1.1',
           title: 'Step 1: Public Nonce Commitment (R)',
-          hint: 'Calculate R = (g^k) mod p. Recall g = 5 and p = 23.',
+          hint: 'Calculate $R = g^k \\bmod p$. Recall $g = 5$ and $p = 23$.',
           inputLabel: 'R =',
           generateData: () => {
             const p = 23;
@@ -98,8 +98,8 @@ export const schnorrPractice = {
                   </div>
                 </div>`,
               check: (val) => parseInt(val, 10) === R
-                ? { correct: true, message: `Correct! R = 5^${k} mod 23 = ${R}.` }
-                : { correct: false, message: `Incorrect. Remember: (5^${k}) mod 23.` }
+                ? { correct: true, message: `Correct! $R = 5^{${k}} \\bmod 23 = ${R}$.` }
+                : { correct: false, message: `Incorrect. Remember: $5^{${k}} \\bmod 23$.` }
             };
           }
         }),
@@ -141,7 +141,7 @@ export const schnorrPractice = {
         createDynamicExercise({
           num: 'P1.3',
           title: 'Step 3: Signature Scalar Assembly (s)',
-          hint: 'Compute s = (k + e * x) mod n. Perform multiplication before addition, then apply mod 22.',
+          hint: 'Compute $s = (k + e \\cdot x) \\bmod n$. Perform multiplication before addition, then apply mod 22.',
           inputLabel: 's =',
           generateData: () => {
             const n = 22;
@@ -161,7 +161,7 @@ export const schnorrPractice = {
                   </div>
                 </div>`,
               check: (val) => parseInt(val, 10) === s
-                ? { correct: true, message: `Signature Complete! s = (${k} + ${e} * ${x}) mod 22 = ${s}.` }
+                ? { correct: true, message: `Signature Complete! $s = (${k} + ${e} \\cdot ${x}) \\bmod 22 = ${s}$.` }
                 : { correct: false, message: `Incorrect. Equation: (${k} + ${e} × ${x}) mod 22.` }
             };
           }

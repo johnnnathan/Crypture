@@ -7,7 +7,7 @@ export const spongeTheory = {
   desc: 'An exploration of permutation-based hashing, the sponge construction (absorbing and squeezing phases), Keccak, and Extendable Output Functions (XOFs).',
   concepts: [
     'Sponge Construction (Absorb & Squeezing)',
-    'Rate ($r$) vs. Capacity ($c$)',
+    'Rate (r) vs. Capacity (c)',
     'Keccak & FIPS 202 (SHA-3 Standard)',
     'Extendable Output Functions (XOFs / SHAKE)',
     'Duplexing & Keyed Sponges',
@@ -60,7 +60,7 @@ export const spongeTheory = {
         'Collision Security:       min(c / 2, n / 2)',
         'Preimage Security:        min(c / 2, n)',
       ],
-      note: 'The capacity c is hidden from the outer world. Attacking the sponge requires roughly 2^(c/2) operations to force a collision in the inner state.',
+      note: 'The capacity $c$ is hidden from the outer world. Attacking the sponge requires roughly $2^{c/2}$ operations to force a collision in the inner state.',
     },
     {
       kind: 'text',
@@ -83,8 +83,8 @@ export const spongeTheory = {
         ['<strong>SHA3-256</strong>', 'Hash', '1088 bits', '512 bits', '256 bits'],
         ['<strong>SHA3-384</strong>', 'Hash', '832 bits', '768 bits', '384 bits'],
         ['<strong>SHA3-512</strong>', 'Hash', '576 bits', '1024 bits', '512 bits'],
-        ['<strong>SHAKE128</strong>', 'XOF', '1344 bits', '256 bits', 'Variable ($\infty$)'],
-        ['<strong>SHAKE256</strong>', 'XOF', '1088 bits', '512 bits', 'Variable ($\infty$)'],
+        ['<strong>SHAKE128</strong>', 'XOF', '1344 bits', '256 bits', 'Variable ($\\infty$)'],
+        ['<strong>SHAKE256</strong>', 'XOF', '1088 bits', '512 bits', 'Variable ($\\infty$)'],
       ],
     },
 
@@ -94,7 +94,7 @@ export const spongeTheory = {
       heading: 'h2',
       title: 'Keyed Sponges & The Duplex Construction',
       html: `
-        <p class="ex-p">By injecting a secret key $K$ during initialization, sponges easily transform into Message Authentication Codes (MACs) and Pseudorandom Functions (PRFs): $\text{MAC}(K, M) = \text{Sponge}(K \parallel M)$.</p>
+        <p class="ex-p">By injecting a secret key $K$ during initialization, sponges easily transform into Message Authentication Codes (MACs) and Pseudorandom Functions (PRFs): $\\text{MAC}(K, M) = \\text{Sponge}(K \\parallel M)$.</p>
         <p class="ex-p">By alternating between absorbing and squeezing at each step (the <strong>Duplex Construction</strong>), sponge designs support single-pass <strong>Authenticated Encryption with Associated Data (AEAD)</strong>—such as in <strong>Ascon</strong> (NIST Lightweight Cryptography Winner).</p>
       `,
     },

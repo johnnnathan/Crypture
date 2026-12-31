@@ -67,7 +67,7 @@ export const rsaPracticeChapter = {
           check: (parsedValue) => ({
             correct: parsedValue === 'malleability',
             message: parsedValue === 'malleability'
-              ? '🎉 Correct! Textbook RSA is multiplicative malleable: (m₁m₂)^d = m₁^d * m₂^d mod n.'
+              ? '🎉 Correct! Textbook RSA is multiplicative malleable: $(m_1 m_2)^d \\equiv m_1^d \\cdot m_2^d \\pmod n$.'
               : 'Incorrect. Consider how multiplication inside the exponent behaves.'
           })
         }

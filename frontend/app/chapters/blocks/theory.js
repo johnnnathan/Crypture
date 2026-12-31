@@ -36,7 +36,7 @@ export const blockCiphersTheory = {
         'Block Encryption:   C<sub>i</sub> = E<sub>K</sub>(P<sub>i</sub>)',
         'Block Decryption:   P<sub>i</sub> = D<sub>K</sub>(C<sub>i</sub>)'
       ],
-      note: 'Where P_i and C_i are fixed-size n-bit blocks (e.g., 128 bits for AES).',
+      note: 'Where P<sub>i</sub> and C<sub>i</sub> are fixed-size n-bit blocks (e.g., 128 bits for AES).',
     },
 
     // ── 3. Modes of Operation Section ─────────────────────────────────────

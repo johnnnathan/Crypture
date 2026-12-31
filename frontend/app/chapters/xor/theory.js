@@ -180,7 +180,7 @@ export const xorTheory = {
         'Encryption:           C<sub>i</sub> = P<sub>i</sub> ⊕ S<sub>i</sub>',
         'Decryption:           P<sub>i</sub> = C<sub>i</sub> ⊕ S<sub>i</sub>'
       ],
-      note: 'Where P_i, C_i, and S_i represent the i-th byte (or bit) of the plaintext, ciphertext, and keystream.',
+      note: 'Where P<sub>i</sub>, C<sub>i</sub>, and S<sub>i</sub> represent the i-th byte (or bit) of the plaintext, ciphertext, and keystream.',
     },
 
     {

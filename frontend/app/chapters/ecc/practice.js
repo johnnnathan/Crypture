@@ -159,7 +159,7 @@ export const eccPractice = {
             return {
               bodyHtml: `
                 <div class="ex-ex-body-content">
-                  <p class="ex-p">Alice has private key <code>a = 3</code> and receives Bob's public key <code>B = (6, 4)</code>. Compute the shared secret x-coordinate (<code>x_P</code> where <code>P = [3]B</code>):</p>
+                  <p class="ex-p">Alice has private key <code>a = 3</code> and receives Bob's public key <code>B = (6, 4)</code>. Compute the shared secret x-coordinate (<code>x<sub>P</sub></code> where <code>P = [3]B</code>):</p>
                   <div class="ex-data-block">
                     <div class="ex-data-row"><span>Alice Private Key (a)</span><span class="mono">3</span></div>
                     <div class="ex-data-row"><span>Bob Public Key (B)</span><span class="accent">(6, 4)</span></div>

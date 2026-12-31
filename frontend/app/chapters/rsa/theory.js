@@ -26,11 +26,11 @@ export const rsaTheoryChapter = {
       kind: 'formula',
       title: 'Core RSA Formulas',
       lines: [
-        'Modulus: n = p \\times q \\quad (p, q \\text{ are prime})',
-        'Euler Totient: \\varphi(n) = (p - 1)(q - 1)',
-        'Private Exponent: e \\cdot d \\equiv 1 \\pmod{\\varphi(n)} \\implies d = e^{-1} \\bmod \\varphi(n)',
-        'Encryption: C = M^e \\bmod n',
-        'Decryption: M = C^d \\bmod n'
+        'Modulus: $n = p \\times q \\quad (p, q \\text{ are prime})$',
+        'Euler Totient: $\\varphi(n) = (p - 1)(q - 1)$',
+        'Private Exponent: $e \\cdot d \\equiv 1 \\pmod{\\varphi(n)} \\implies d = e^{-1} \\bmod \\varphi(n)$',
+        'Encryption: $C = M^e \\bmod n$',
+        'Decryption: $M = C^d \\bmod n$'
       ],
       note: 'Note: Plaintext $M$ must satisfy $M < n$. Production implementations combine RSA with padding schemes like RSA-OAEP or hybrid encapsulation (RSA-KEM).'
     },

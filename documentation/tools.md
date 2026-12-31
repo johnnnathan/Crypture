@@ -6,13 +6,16 @@ The scripts in [`tools/`](../tools/) connect the source code to the site that le
 
 From the repository root, [`install.sh`](../tools/install.sh) creates a Python virtual environment and installs the dependencies in [`requirements.txt`](../requirements.txt). Activate that environment before running the development server; the server script does not activate it for you. The [README](../README.md) contains the quick-start commands and prerequisites.
 
-[`setup.sh`](../tools/setup.sh) runs the three build scripts:
+[`setup.sh`](../tools/setup.sh) runs the three build scripts and one download script:
 
 1. [`build_crypto_engine.sh`](../tools/build_crypto_engine.sh) builds the circuit engine and copies it into the frontend.
 2. [`build_challenge_engine.sh`](../tools/build_challenge_engine.sh) builds and copies the Rust challenge engine.
 3. [`build_python_challenge_engine.sh`](../tools/build_python_challenge_engine.sh) lists the Python challenge files and copies the Python engine into the frontend.
+4. [`fetch_katex.sh`](../tools/fetch_katex.sh) downloads KaTeX, which typesets lesson formulas, into `frontend/app/vendor/`.
 
-Run the relevant individual script after changing an engine, or `setup.sh` to rebuild all three. The scripts replace the copied frontend directories. Do not edit the generated `pkg/` or `target/` directories, the copied frontend engine directories, or the generated `challenge-engine/python/challenges.json` by hand. The Python build copies the entire Python engine directory, including any local cache files present there.
+The KaTeX download is a fixed version from its official GitHub release, checked against a recorded checksum. It is skipped when that version is already installed, so only the first setup needs the network for it. To upgrade, change the version and checksum at the top of the script, run it, and run the browser tests.
+
+Run the relevant individual script after changing an engine, or `setup.sh` to run them all. The scripts replace the copied frontend directories. Do not edit the generated `pkg/` or `target/` directories, the copied frontend engine directories, `frontend/app/vendor/`, or the generated `challenge-engine/python/challenges.json` by hand. The Python build copies the entire Python engine directory, including any local cache files present there.
 
 ## Ways to serve the site
 
@@ -39,7 +42,7 @@ The browser CI workflow runs this check before it builds the engines.
 
 Of the two Rust commands, the first tests only the circuit engine. The second runs the challenge engine's own tests; neither it nor the first command is currently run by the browser CI workflow.
 
-[`test_server.py`](../tools/test_server.py) checks that the core engines start without loading Python, the sandbox remains usable if the challenge engine fails, and deferred Python initialization is shared and can recover from a setup failure. It also checks chapter layouts and sandbox controls at narrow screen widths, challenge feedback styling, and sandbox deletion. Its Python checks use a simulated runtime; it does not test the content of every lesson. It needs a server already running on port 8000 and Playwright's Chromium browser installed in the active environment:
+[`test_server.py`](../tools/test_server.py) checks that the core engines start without loading Python, the sandbox remains usable if the challenge engine fails, and deferred Python initialization is shared and can recover from a setup failure. It also checks chapter layouts and sandbox controls at narrow screen widths, challenge feedback styling, sandbox deletion, and that lessons show typeset math rather than its source. Its Python checks use a simulated runtime; it does not test the content of every lesson. It needs a server already running on port 8000 and Playwright's Chromium browser installed in the active environment:
 
 ```bash
 playwright install chromium

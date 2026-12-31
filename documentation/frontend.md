@@ -20,6 +20,8 @@ Lessons are grouped by subject under [`chapters/`](../frontend/app/chapters/). A
 
 Each page describes a sequence of blocks: text, formulas, tables, media, exercises, or custom interactive content. The chapter engine turns those descriptions into a screen. Simple exercises can check a learner's answer directly; [`exercise-kit.js`](../frontend/app/exercise-kit.js) contains shared helpers for interpreting answers and showing feedback.
 
+Write mathematics as `$...$` in LaTeX notation, or `$$...$$` for a centered formula. [`math.js`](../frontend/app/math.js) typesets it after a page is built, when an exercise is randomized, and in answer feedback. It uses KaTeX, which [`fetch_katex.sh`](../tools/fetch_katex.sh) downloads during setup. Text inside `<code>` and `<pre>` is left alone; use `<sub>` and `<sup>` there. In JavaScript strings a LaTeX command needs two backslashes, as in `$\\varphi(n)$`: a single backslash is silently dropped. A custom block that inserts math later must call `renderMath` on the new content itself. If KaTeX is missing, lessons still open but show the formulas as written; run `./tools/fetch_katex.sh` to install it.
+
 More involved exercises can use a custom block and connect it to a challenge. For example, the [Caesar challenge page](../frontend/app/chapters/caesar/ctf.js) asks the Rust challenge engine for a generated puzzle and sends the learner's answer back for checking. Other pages use [`python-engine.js`](../frontend/app/python-engine.js) to talk to Python challenges. See [the challenge guide](challenge-engine.md) for how those two paths work.
 
 ## Where to make changes

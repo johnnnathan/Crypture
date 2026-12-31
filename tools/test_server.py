@@ -249,6 +249,64 @@ class TestChapterLayout(unittest.TestCase):
             browser.close()
 
 
+class TestMathNotation(unittest.TestCase):
+
+    def test_lessons_typeset_math_instead_of_showing_its_source(self):
+        find_raw_notation = r"""() => {
+            const raw = /\$[^$]*\$|\\[a-zA-Z]+|\*\*|`|[_^]\{|\b[A-Za-z]_[A-Za-z0-9]\b|[\w)]\^[\w({-]/;
+            const found = [];
+            for (const screen of document.querySelectorAll('[id^="screen-ch-"]')) {
+                for (const error of screen.querySelectorAll('.katex-error')) {
+                    found.push(`${screen.id}: ${error.title}`);
+                }
+                const walker = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);
+                while (walker.nextNode()) {
+                    const node = walker.currentNode;
+                    if (raw.test(node.data) && !node.parentElement.closest('.katex, pre, script, style')) {
+                        found.push(`${screen.id}: ${node.data.trim().slice(0, 120)}`);
+                    }
+                }
+            }
+            return [...new Set(found)];
+        }"""
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.route("**/config.js", lambda route: route.fulfill(
+                status=200, content_type="application/javascript",
+                body="window.APP_CONFIG = { DEBUG: true };"))
+            page.route("**/pyodide/v0.25.0/full/pyodide.mjs", lambda route: route.abort())
+            page.goto(BASE_URL)
+            page.wait_for_selector("#wasm-status-text:has-text('core engines ready')")
+            page.locator("#btn-open-exercises").click()
+            page.evaluate("document.querySelectorAll('.folder-item').forEach(item => item.click())")
+            self.assertGreater(page.locator('[id^="screen-ch-"]').count(), 20)
+            self.assertGreater(page.locator('[id^="screen-ch-"] .katex').count(), 150)
+            self.assertEqual(page.evaluate(find_raw_notation), [])
+
+            # Randomized exercises replace their text, and feedback adds more of it.
+            rerolls = page.locator('[id^="screen-ch-"] [id$="-reroll"]')
+            self.assertGreater(rerolls.count(), 5)
+            rerolls.evaluate_all("buttons => buttons.forEach(button => button.click())")
+            self.assertEqual(page.evaluate(find_raw_notation), [])
+
+            for answer in range(45):
+                page.evaluate("""answer => {
+                    for (const card of document.querySelectorAll('.ex-exercise[id$="-card"]')) {
+                        const id = card.id.replace(/-card$/, '');
+                        const button = document.getElementById(`${id}-btn`);
+                        if (!button) continue;
+                        const options = card.querySelectorAll('input[type="radio"]');
+                        if (options.length) options[answer % options.length].checked = true;
+                        else document.getElementById(`${id}-input`).value = String(answer);
+                        button.click();
+                    }
+                }""", answer)
+                self.assertEqual(page.evaluate(find_raw_notation), [], f"Answer {answer}")
+            self.assertGreater(page.locator(".ex-feedback .katex").count(), 0)
+            browser.close()
+
+
 class TestSandboxEditing(unittest.TestCase):
 
     def test_signature_key_generation_and_operations(self):

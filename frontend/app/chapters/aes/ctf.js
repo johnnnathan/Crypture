@@ -32,9 +32,9 @@ export const aesBitflipCtf = {
         'Prefix Length : 32 Bytes (Block 0 & Block 1)',
         'Payload Start : Byte Index 32 (Start of Block 2)',
         'Target Input  : "adminXtrue" (X is at payload offset 5 → byte index 37)',
-        'Bitflip Target: Modify C_1[5] (Byte 21) via C_1[5] ⊕= (\'X\' ⊕ \'=\')'
+        'Bitflip Target: Modify C<sub>1</sub>[5] (Byte 21) via C<sub>1</sub>[5] ⊕= (\'X\' ⊕ \'=\')'
       ],
-      note: 'Decryption formula: P_i = D(C_i) ⊕ C_{i-1}',
+      note: 'Decryption formula: P<sub>i</sub> = D(C<sub>i</sub>) ⊕ C<sub>i-1</sub>',
     },
     {
       kind: 'custom',

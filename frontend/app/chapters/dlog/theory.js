@@ -26,7 +26,7 @@ export const dlogCryptanalysisTheoryChapter = {
         ${p('Let $\\mathbb{G}$ be a finite cyclic group of order $n$ with generator $g \\in \\mathbb{G}$. Given a target element $h \\in \\mathbb{G}$, the <strong>Discrete Logarithm Problem</strong> asks for an integer $x \\in \\{0, 1, \\dots, n-1\\}$ such that:')}
         <div class="ex-data-block">
           <div class="ex-data-row"><span>Group Equation</span><span class="accent">gˣ ≡ h (mod n / in G)</span></div>
-          <div class="ex-data-row"><span>Notation</span><span class="mono">x = log_g(h)</span></div>
+          <div class="ex-data-row"><span>Notation</span><span class="mono">$x = \\log_g(h)$</span></div>
         </div>
         ${p('In additive elliptic curve notation $\\mathbb{E}(\\mathbb{F}_p)$ with base point $P$ and public key $Q$, this corresponds to finding scalar $k$ such that $Q = [k]P$. While forward exponentiation or scalar multiplication is efficient, inverting it drives key sizes in Diffie–Hellman, ElGamal, DSA, and ECC.')}
       `
@@ -40,9 +40,9 @@ export const dlogCryptanalysisTheoryChapter = {
       html: `
         ${p('Naive brute force checks up to $O(n)$ candidates. <strong>Shanks’ Baby-Step Giant-Step</strong> algorithm lowers time complexity to $O(\\sqrt{n})$ by storing $O(\\sqrt{n})$ entries in a lookup table with step bound $m \\ge \\lceil\\sqrt{n}\\rceil$.')}
         <div class="ex-data-block">
-          <div class="ex-data-row"><span>Index Decomposition</span><span class="accent">x = i·m + j</span></div>
-          <div class="ex-data-row"><span>Index Bounds</span><span class="mono">0 ≤ j &lt; m, &nbsp; 0 ≤ i ≤ ⌊n/m⌋</span></div>
-          <div class="ex-data-row"><span>Collision Equation</span><span class="accent">g^j = h · (g⁻¹)^(i·m)</span></div>
+          <div class="ex-data-row"><span>Index Decomposition</span><span class="accent">$x = i \\cdot m + j$</span></div>
+          <div class="ex-data-row"><span>Index Bounds</span><span class="mono">$0 \\le j &lt; m, \\quad 0 \\le i \\le \\lfloor n/m \\rfloor$</span></div>
+          <div class="ex-data-row"><span>Collision Equation</span><span class="accent">$g^j = h \\cdot (g^{-1})^{i \\cdot m}$</span></div>
         </div>
         ${p('<strong>Baby Steps:</strong> Precompute $g^j$ for $0 \\le j < m$ and store $(g^j, j)$.')}
         ${p('<strong>Giant Steps:</strong> Compute multiplier $u = (g^{-1})^m$, initialize $cur = h$, and step $cur \\leftarrow cur \\cdot u$ for $i = 0, 1, \\dots, \\lfloor n/m \\rfloor$ until $cur$ matches a stored baby step $g^j$, returning $x = i \\cdot m + j$.')}
@@ -193,8 +193,8 @@ export const dlogCryptanalysisTheoryChapter = {
       html: `
         ${p('When a cyclic group order factors into prime powers $n = \\prod_{i=1}^{r} q_i^{e_i}$, <strong>Pohlig–Hellman</strong> decomposes the discrete logarithm modulo $n$ into smaller prime-power congruences $x \\equiv x_i \\pmod{q_i^{e_i}}$ and recombines them via the <strong>Chinese Remainder Theorem (CRT)</strong>.')}
         <div class="ex-data-block">
-          <div class="ex-data-row"><span>Order Factorization</span><span class="accent">n = Π qᵢ^eᵢ</span></div>
-          <div class="ex-data-row"><span>Subgroup Congruences</span><span class="mono">x ≡ xᵢ (mod qᵢ^eᵢ)</span></div>
+          <div class="ex-data-row"><span>Order Factorization</span><span class="accent">$n = \\prod_i q_i^{e_i}$</span></div>
+          <div class="ex-data-row"><span>Subgroup Congruences</span><span class="mono">$x \\equiv x_i \\pmod{q_i^{e_i}}$</span></div>
         </div>
         ${p('Because runtime is governed by the largest prime factor rather than $n$ itself, groups with smooth orders are vulnerable—which is why cryptographic curves choose prime orders.')}
       `
@@ -208,8 +208,8 @@ export const dlogCryptanalysisTheoryChapter = {
       html: `
         ${p('<strong>Index Calculus</strong> targets multiplicative groups $\\mathbb{F}_p^\\times$ by selecting a factor base $\\mathcal{B} = \\{p_1, p_2, \\dots, p_k\\}$ of small primes, collecting smooth relations where $g^s \\bmod p$ factors completely over $\\mathcal{B}$, solving linear congruences for $\\log_g(p_j)$, and reducing $h \\cdot g^r \\bmod p$ over $\\mathcal{B}$.')}
         <div class="ex-data-block">
-          <div class="ex-data-row"><span>Smooth Relation</span><span class="accent">g^s ≡ Π pⱼ^eⱼ (mod p)</span></div>
-          <div class="ex-data-row"><span>Linear Equation</span><span class="mono">s ≡ Σ eⱼ·log_g(pⱼ) (mod φ(p))</span></div>
+          <div class="ex-data-row"><span>Smooth Relation</span><span class="accent">$g^s \\equiv \\prod_j p_j^{e_j} \\pmod p$</span></div>
+          <div class="ex-data-row"><span>Linear Equation</span><span class="mono">$s \\equiv \\sum_j e_j \\cdot \\log_g(p_j) \\pmod{\\varphi(p)}$</span></div>
         </div>
         ${p('Because integer smoothness relies on factoring lifted integers in $\\mathbb{Z}$, Index Calculus applies to finite-field multiplicative groups rather than elliptic curve groups.')}
       `
