@@ -6,6 +6,10 @@ from base import BaseChallenge
 REGISTRY: Dict[str, Type[BaseChallenge]] = {}
 
 
+class UnknownChallengeError(ValueError):
+    """Raised when no registered challenge has the requested ID."""
+
+
 def discover_challenges():
     """Scans the virtual filesystem challenges directory and imports subclasses."""
     REGISTRY.clear()
@@ -55,7 +59,7 @@ def get_challenge_instance(challenge_id: str, seed: int) -> BaseChallenge:
 
     if challenge_id not in REGISTRY:
         print(f"[ERROR] Unknown challenge '{challenge_id}'. Registered challenges: {list(REGISTRY.keys())}")
-        raise ValueError(f"Unknown challenge '{challenge_id}'. Registered: {list(REGISTRY.keys())}")
+        raise UnknownChallengeError(f"Unknown challenge '{challenge_id}'. Registered: {list(REGISTRY.keys())}")
 
     print(f"[CHALLENGE] Found challenge '{challenge_id}' in registry.")
     return REGISTRY[challenge_id].generate(seed)
