@@ -7,7 +7,7 @@ cd "$SCRIPT_DIR"
 echo "🚀 Setting up Cryptography CTF Environment..."
 
 # Ensure the build scripts are executable
-chmod +x ./build_crypto_engine.sh ./build_challenge_engine.sh build_python_challenge_engine.sh ./fetch_katex.sh
+chmod +x ./build_crypto_engine.sh ./build_challenge_engine.sh build_python_challenge_engine.sh ./fetch_katex.sh ./fetch_fonts.sh
 
 # Call the local build scripts directly
 echo "⚙️  Building Simulators Engine..."
@@ -22,4 +22,7 @@ echo "⚙️  Building Python Engine..."
 echo "⚙️  Fetching KaTeX..."
 ./fetch_katex.sh
 
-echo "✅ Setup complete! All Wasm modules are built and KaTeX is installed."
+echo "⚙️  Fetching fonts..."
+./fetch_fonts.sh
+
+echo "✅ Setup complete! All Wasm modules are built, and KaTeX and the fonts are installed."

@@ -23,7 +23,7 @@ The source for these pieces lives in separate folders. Build scripts prepare cop
    ./tools/install.sh
    source .venv/bin/activate
    ```
-2. **Build Wasm and Python challenge bundles, and download KaTeX** (used for formulas; needs an internet connection and `curl`):
+2. **Build Wasm and Python challenge bundles, and download KaTeX and the interface fonts** (needs an internet connection and `curl`):
    ```bash
    ./tools/setup.sh
    ```
@@ -53,11 +53,12 @@ python tools/test_server.py          # Playwright smoke test (requires server on
 
 ## Important Warnings
 
-- **Generated & copied artifacts**: Never edit `*/target/`, `*/pkg/`, `frontend/app/crypto_engine_pkg/`, `frontend/app/chapters/challenges_pkg/`, `frontend/app/chapters/python_engine/`, `frontend/app/vendor/`, or `challenge-engine/python/challenges.json` by hand. Recreate them with `./tools/setup.sh` or the individual `tools/build_*.sh` and `tools/fetch_katex.sh` scripts.
+- **Generated & copied artifacts**: Never edit `*/target/`, `*/pkg/`, `frontend/app/crypto_engine_pkg/`, `frontend/app/chapters/challenges_pkg/`, `frontend/app/chapters/python_engine/`, `frontend/app/vendor/`, or `challenge-engine/python/challenges.json` by hand. Recreate them with `./tools/setup.sh` or the individual `tools/build_*.sh` and `tools/fetch_*.sh` scripts.
 - **Runtime config**: `tools/run_server.sh` overwrites `frontend/app/config.js` on each run.
 
 ## Project Layout & Documentation
 
+- [Project handoff](documentation/project-handoff.md) — Current state, architecture, known gaps, and prioritized ideas for a new contributor.
 - `frontend/app/` — Browser UI, chapter engine, sandbox, and authoring studio (`frontend/app/author.html`). See [documentation/frontend.md](documentation/frontend.md).
 - `crypto-engine/` — The circuit simulator used by the sandbox. See [documentation/crypto-engine.md](documentation/crypto-engine.md).
 - `challenge-engine/` — Rust/Wasm and Python CTF challenge backends. See [documentation/challenge-engine.md](documentation/challenge-engine.md).

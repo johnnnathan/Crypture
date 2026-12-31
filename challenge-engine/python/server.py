@@ -5,7 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from typing import List, Any
 
-from registry import get_challenge_instance
+from registry import UnknownChallengeError, get_challenge_instance
 
 app = FastAPI(title="CTF Platform API")
 
@@ -30,7 +30,7 @@ class MethodCallRequest(BaseModel):
 def call_method(challenge_id: str, req: MethodCallRequest):
     try:
         challenge = get_challenge_instance(challenge_id, req.seed)
-    except KeyError:
+    except UnknownChallengeError:
         raise HTTPException(status_code=404, detail=f"Challenge '{challenge_id}' not found.")
 
     if req.method_name.startswith("_") or not hasattr(challenge, req.method_name):

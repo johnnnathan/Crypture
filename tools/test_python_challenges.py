@@ -6,6 +6,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 # The build script copies the engine directory as is, so avoid adding caches to it.
 sys.dont_write_bytecode = True
@@ -13,6 +14,11 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 CHAPTERS = ROOT / "frontend" / "app" / "chapters"
 sys.path.insert(0, str(ROOT / "challenge-engine" / "python"))
+
+try:
+    from fastapi import HTTPException
+except ImportError:
+    HTTPException = None
 
 import pyodide_bridge  # noqa: E402
 import registry  # noqa: E402
@@ -86,6 +92,33 @@ class TestRsaPrivateKeyChallenge(unittest.TestCase):
                 self.assertNotIn("error", result)
                 self.assertFalse(result["correct"])
                 self.assertNotIn(str(d), result["message"])
+
+
+@unittest.skipIf(HTTPException is None, "FastAPI is not installed")
+class TestChallengeServer(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = quiet(__import__, "server")
+
+    def call(self, challenge_id, method_name="to_payload"):
+        request = self.server.MethodCallRequest(seed=437, method_name=method_name)
+        return quiet(self.server.call_method, challenge_id, request)
+
+    def test_known_challenge_returns_its_payload(self):
+        self.assertEqual(self.call(RSA_ID)["result"]["challenge_id"], RSA_ID)
+
+    def test_unknown_challenge_is_not_found(self):
+        with self.assertRaises(HTTPException) as caught:
+            self.call("no-such-challenge")
+        self.assertEqual(caught.exception.status_code, 404)
+
+    def test_errors_inside_a_challenge_are_not_reported_as_not_found(self):
+        with mock.patch.object(registry.BaseChallenge, "generate", side_effect=ValueError("bug")), \
+                mock.patch.object(self.server, "get_challenge_instance",
+                                  lambda *_: registry.BaseChallenge.generate(1)):
+            with self.assertRaisesRegex(ValueError, "bug"):
+                self.call(RSA_ID)
 
 
 if __name__ == "__main__":

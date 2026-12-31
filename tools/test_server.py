@@ -42,6 +42,30 @@ class TestEngineInitialization(unittest.TestCase):
 
             browser.close()
 
+    def test_app_starts_without_contacting_other_sites(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            external = []
+
+            def block(route):
+                external.append(route.request.url)
+                route.abort()
+
+            page.route(lambda url: url.startswith("http") and not url.startswith(BASE_URL), block)
+            page.goto(BASE_URL)
+            page.wait_for_selector("#wasm-status-text:has-text('core engines ready')")
+            self.assertEqual(external, [])
+            loaded = page.evaluate("""async () => {
+                const fonts = ['300 1em "IBM Plex Mono"', '400 1em "IBM Plex Mono"',
+                               '500 1em "IBM Plex Mono"', '400 1em Orbitron', '600 1em Orbitron',
+                               '900 1em Orbitron', '400 1em "Share Tech Mono"'];
+                const faces = await Promise.all(fonts.map(font => document.fonts.load(font)));
+                return faces.map(found => found.length);
+            }""")
+            self.assertEqual(loaded, [1] * 7)
+            browser.close()
+
     def test_sandbox_survives_challenge_engine_failure(self):
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
@@ -225,12 +249,16 @@ class TestChapterLayout(unittest.TestCase):
                         return {id: item.dataset.chapterId,
                                 overflow: panel.scrollWidth - panel.clientWidth,
                                 navOverflow: nav.scrollWidth - nav.clientWidth,
+                                navSpill: Math.max(...[...nav.children].map(
+                                    child => child.getBoundingClientRect().bottom))
+                                    - nav.getBoundingClientRect().bottom,
                                 clipped};
                     })""")
                 self.assertGreater(len(results), 20)
                 self.assertEqual([result for result in results if result.get("missing")
                                   or result.get("overflow", 0) > 1
                                   or result.get("navOverflow", 0) > 1
+                                  or result.get("navSpill", 0) > 0
                                   or result.get("clipped")], [], f"Viewport {width}px")
 
             page.evaluate("document.querySelector('[data-chapter-id=\"sha1-collision-extension\"]').click()")

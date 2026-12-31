@@ -26,3 +26,16 @@ jobs:
 
     - name: Run tests
       run: cargo test --verbose
+
+  challenge-engine:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: ./challenge-engine
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Run tests
+      run: cargo test --verbose

@@ -25,7 +25,7 @@ export const dlogCryptanalysisTheoryChapter = {
       html: `
         ${p('Let $\\mathbb{G}$ be a finite cyclic group of order $n$ with generator $g \\in \\mathbb{G}$. Given a target element $h \\in \\mathbb{G}$, the <strong>Discrete Logarithm Problem</strong> asks for an integer $x \\in \\{0, 1, \\dots, n-1\\}$ such that:')}
         <div class="ex-data-block">
-          <div class="ex-data-row"><span>Group Equation</span><span class="accent">gˣ ≡ h (mod n / in G)</span></div>
+          <div class="ex-data-row"><span>Group Equation</span><span class="accent">$g^x = h$ in $\\mathbb{G}$</span></div>
           <div class="ex-data-row"><span>Notation</span><span class="mono">$x = \\log_g(h)$</span></div>
         </div>
         ${p('In additive elliptic curve notation $\\mathbb{E}(\\mathbb{F}_p)$ with base point $P$ and public key $Q$, this corresponds to finding scalar $k$ such that $Q = [k]P$. While forward exponentiation or scalar multiplication is efficient, inverting it drives key sizes in Diffie–Hellman, ElGamal, DSA, and ECC.')}
