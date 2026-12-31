@@ -302,8 +302,8 @@ class LessonTestCase(unittest.TestCase):
         box.page.keyboard.insert_text(text)
         self.assertEqual(box.input_value(), text, "The box cut off the answer")
 
-    def submit(self, screen, answer):
-        card = screen.locator(".ex-exercise").last
+    def submit(self, screen, answer, position=-1):
+        card = screen.locator(".ex-exercise").nth(position)
         self.enter(card.locator("input").first, answer)
         card.locator(".btn-check").click()
         return card.locator(".ex-feedback").inner_text()
@@ -382,10 +382,34 @@ class TestChallengeSolutions(LessonTestCase):
                 self.fail(f"No match after {flag}")
         self.assert_solved_by(screen, flag.decode())
 
-    def test_des_key_search_accepts_its_flag(self):
-        # The search itself takes about a million DES operations, so only check the submission.
-        _, screen = self.open_lesson("des-bruteforce-ctf")
-        self.assert_solved_by(screen, "CTF{sm4ll_k3ysp4c3_1s_n0_k3ysp4c3}")
+    def test_des_key_search(self):
+        from Crypto.Cipher import DES  # The library the lesson recommends for this search.
+
+        page, screen = self.open_lesson("des-bruteforce-ctf")
+        known = bytes.fromhex(screen.locator("#known-plaintext-banner").inner_text().split()[-1])
+        with page.expect_download() as download:
+            screen.locator("#dl-ciphertext-btn").click()
+        with open(download.value.path()) as intercept:
+            ciphertext = bytes.fromhex(intercept.read())
+        for number in range(2**20):
+            if number & 0x010101:
+                continue  # DES ignores the lowest bit of each key byte, so these keys are repeats.
+            cipher = DES.new(number.to_bytes(8, "big"), DES.MODE_ECB)
+            if cipher.decrypt(ciphertext[:8]).startswith(known):
+                break
+        memo = cipher.decrypt(ciphertext).decode()
+        self.assert_solved_by(screen, re.search(r"CTF\{.*?\}", memo)[0])
+
+    def test_rsa_private_key(self):
+        """Uses the real Python engine, which the browser downloads from the Pyodide CDN."""
+        _, screen = self.open_lesson("rsa-practice")
+        screen.locator("#py-rsa-content").wait_for(timeout=90000)
+        p, q, e = (int(screen.locator(f"#py-rsa-{name}").inner_text()) for name in "pqe")
+        d = pow(e, -1, (p - 1) * (q - 1))
+        for answer, result in ((d + 1, "error"), (d, "success")):
+            self.enter(screen.locator("#py-rsa-input"), str(answer))
+            screen.locator("#py-rsa-submit").click()
+            screen.locator(f"#py-rsa-fb.{result}").wait_for()
 
     def test_aes_bit_flipping(self):
         _, screen = self.open_lesson("aes-bitflip")
@@ -524,13 +548,99 @@ class TestLessonDrills(LessonTestCase):
                 previous = task
                 seen.add(task)
                 right = solve(values, task)
-                wrong = right + "A" if isinstance(right, str) else right + 3
+                wrong = right[:-1] + ("1" if right[-1] == "0" else "0") if isinstance(right, str) else right + 3
                 if not isinstance(right, str):
                     self.assertGreaterEqual(right, 0, task)
                 self.assertTrue(card.evaluate(answer, str(right)).startswith("✓"), (task, right))
                 self.assertTrue(card.evaluate(answer, str(wrong)).startswith("✗"), (task, wrong))
                 card.evaluate("card => card.querySelector('.btn-reroll').click()")
             self.assertGreaterEqual(len(seen), 4)
+
+    def test_fixed_questions(self):
+        find = lambda pattern: lambda text: int(re.search(pattern, text)[1])
+
+        def caesar_word(text):
+            word, shift = re.search(r"P = ([A-Z]+)\s+Shift = (\d+)", text).groups()
+            return "".join(chr((ord(c) - 65 + int(shift)) % 26 + 65) for c in word)
+
+        def caesar_key(text):
+            cipher, plain = re.search(r"is ([A-Z]+)\..*'([A-Z]+)'", text).groups()
+            return (ord(cipher[0]) - ord(plain[0])) % 26
+
+        def rsa_decrypt(text):
+            c, n, d = (find(name + r" = (\d+)")(text) for name in ("C'", "n", "d"))
+            return pow(c, d, n)
+
+        questions = {
+            ("data-foundations", 0): lambda text: format(int(re.search(r"0x(\w\w)", text)[1], 16), "08b"),
+            ("data-foundations", 1): lambda text: format(find(r"value of (\d+)")(text), "02x"),
+            ("caesar", 0): caesar_word,
+            ("caesar", 1): caesar_key,
+            ("aes-theory", 0): lambda _: 10,
+            ("hash-theory", 0): lambda _: hashlib.sha256().digest_size * 8,
+            ("sponge-theory", 0): lambda text: find(r"c = (\d+)")(text) // 2,
+            ("schnorr-zkp", 0): lambda text: (find(r"v = (\d+)")(text) - find(r"c = (\d+)")(text)
+                                              * find(r"a = (\d+)")(text)) % find(r"q = (\d+)")(text),
+            ("rsa-practice", 0): lambda text: (find(r"p = (\d+)")(text) - 1) * (find(r"q = (\d+)")(text) - 1),
+            ("rsa-practice", 1): rsa_decrypt,
+        }
+        for (lesson, position), solve in questions.items():
+            with self.subTest(lesson=lesson, position=position):
+                _, screen = self.open_lesson(lesson)
+                text = screen.locator(".ex-exercise").nth(position).locator(".ex-body-target").text_content()
+                answer = str(solve(re.sub(r"\s+", " ", text)))
+                self.assertTrue(self.submit(screen, answer, position).startswith("✓"), answer)
+
+        _, screen = self.open_lesson("aes-theory")
+        question = screen.locator(".ex-exercise").nth(2)
+        row, column = re.search(r"0x(\w)(\w)", question.locator(".ex-body-target").inner_text()).groups()
+        table = screen.locator("table", has_text="7C").evaluate(
+            "table => [...table.rows].map(row => [...row.cells].map(cell => cell.textContent.trim()))")
+        entry = next(cells for cells in table if cells[0].upper().strip("X_").startswith(row))[int(column, 16) + 1]
+        self.assertTrue(self.submit(screen, entry, 2).startswith("✓"), entry)
+
+    def test_choice_questions_accept_exactly_one_option(self):
+        page, _ = self.open_lesson("foundations")
+        page.route("**/pyodide.mjs", lambda route: route.abort())
+        page.evaluate("document.querySelectorAll('.folder-item').forEach(item => item.click())")
+        accepted = page.evaluate("""() => [...document.querySelectorAll('.ex-exercise')]
+            .filter(card => card.querySelector('input[type=radio]'))
+            .map(card => [card.id, [...card.querySelectorAll('input[type=radio]')].filter(option => {
+                option.checked = true;
+                card.querySelector('.btn-check').click();
+                return card.querySelector('.ex-feedback').textContent.startsWith('✓');
+            }).length])""")
+        self.assertGreater(len(accepted), 25)
+        self.assertEqual([card for card in accepted if card[1] != 1], [])
+
+    def test_xor_drills(self):
+        def xor_all(_, task):
+            result = 0
+            for value in re.findall(r"[01]{8}", task):
+                result ^= int(value, 2)
+            return format(result, "08b")
+
+        self.check_drills("xor-practice", [xor_all] * 3)
+
+    def test_discrete_logarithm_drills(self):
+        number = lambda label, task: int(re.search(re.escape(label) + r"\s*(\d+)", task)[1])
+
+        def crt(_, task):
+            (r1, m1), (r2, m2) = [map(int, pair) for pair in re.findall(r"x ≡ (\d+) \(mod (\d+)\)", task)]
+            return next(x for x in range(m1 * m2) if x % m1 == r1 and x % m2 == r2)
+
+        def smooth(values, task):
+            base = re.search(r"B = \{([\d, ]+)\}", task)[1].split(",")
+            return sum(int(values[0]) % int(prime) == 0 for prime in base)
+
+        self.check_drills("dlog-cryptanalysis-practice", [
+            lambda _, task: next(m for m in range(100) if m * m >= number("n =", task)),
+            lambda _, task: pow(number("Generator (g)", task), -number("Step Size (m)", task), number("Modulus (p)", task)),
+            lambda _, task: next(x for x in range(number("n =", task)) if
+                                 pow(number("Generator (g)", task), x, number("p =", task)) == number("Target (h)", task)),
+            crt,
+            smooth,
+        ])
 
     def test_caesar_drills(self):
         shift = lambda word, k: "".join(chr((ord(c) - 65 + k) % 26 + 65) for c in word)
