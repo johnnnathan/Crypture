@@ -36,4 +36,4 @@ Rust challenge tests are alongside the implementations, including tests for the 
 (cd challenge-engine && cargo test)
 ```
 
-The general `tools/test_engine.sh` script tests only the circuit engine, not these challenges. [`test_challenge.py`](../challenge-engine/python/challenges/test_challenge.py) is an example challenge, not an automated Python test suite. For either backend, also rebuild and try the relevant lesson; the browser smoke test only checks startup.
+The general `tools/test_engine.sh` script tests only the circuit engine, not these challenges. [`test_challenge.py`](../challenge-engine/python/challenges/test_challenge.py) is an example challenge, not an automated Python test suite. Browser tests cover startup, layout, and selected sandbox interactions, but not every lesson or a full real-Pyodide challenge flow. For either backend, also rebuild and try the relevant lesson.

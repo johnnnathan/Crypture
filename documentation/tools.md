@@ -32,17 +32,17 @@ bash tools/test_engine.sh
 (cd challenge-engine && cargo test)
 ```
 
-The Python challenges have a quick check that needs no server or browser. It confirms that every Python challenge a lesson requests exists, and tests the RSA challenge across many seeds:
+The Python challenges have a quick check that needs no server or browser. It confirms that every Python challenge a lesson requests exists, tests the RSA challenge across many seeds, and, when FastAPI is installed, checks how the development server answers unknown challenges:
 
 ```bash
 python tools/test_python_challenges.py
 ```
 
-The browser CI workflow runs this check before it builds the engines.
+The browser CI workflow runs this check after installing the Python dependencies and before building the engines.
 
-Of the two Rust commands, the first tests only the circuit engine. The second runs the challenge engine's own tests; neither it nor the first command is currently run by the browser CI workflow.
+Of the two Rust commands, the first tests only the circuit engine. The second runs the challenge engine's own tests. The [Rust CI workflow](../.github/workflows/rust.yml) runs both, separately from the browser CI workflow.
 
-[`test_server.py`](../tools/test_server.py) checks that the core engines start without loading Python, the sandbox remains usable if the challenge engine fails, and deferred Python initialization is shared and can recover from a setup failure. It also checks chapter layouts and sandbox controls at narrow screen widths, challenge feedback styling, sandbox deletion, and that lessons show typeset math rather than its source. Its Python checks use a simulated runtime; it does not test the content of every lesson. It needs a server already running on port 8000 and Playwright's Chromium browser installed in the active environment:
+[`test_server.py`](../tools/test_server.py) checks that the core engines start without loading Python, the sandbox remains usable if the challenge engine fails, and deferred Python initialization is shared and can recover from a setup failure. It also checks chapter layouts, lesson headers, and sandbox controls at narrow screen widths, challenge feedback styling, sandbox deletion, and that lessons show typeset math rather than its source. Its Python checks use a simulated runtime; it does not test the content of every lesson. It needs a server already running on port 8000 and Playwright's Chromium browser installed in the active environment:
 
 ```bash
 playwright install chromium

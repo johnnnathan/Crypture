@@ -58,6 +58,7 @@ python tools/test_server.py          # Playwright smoke test (requires server on
 
 ## Project Layout & Documentation
 
+- [Project handoff](documentation/project-handoff.md) — Current state, architecture, known gaps, and prioritized ideas for a new contributor.
 - `frontend/app/` — Browser UI, chapter engine, sandbox, and authoring studio (`frontend/app/author.html`). See [documentation/frontend.md](documentation/frontend.md).
 - `crypto-engine/` — The circuit simulator used by the sandbox. See [documentation/crypto-engine.md](documentation/crypto-engine.md).
 - `challenge-engine/` — Rust/Wasm and Python CTF challenge backends. See [documentation/challenge-engine.md](documentation/challenge-engine.md).
