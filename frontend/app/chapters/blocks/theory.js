@@ -1,4 +1,4 @@
-import { hex, bin } from '../../exercise-kit.js';
+import { esc } from '../../chapter-engine.js';
 
 export const blockCiphersTheory = {
   id: 'block-ciphers',
@@ -162,7 +162,7 @@ export const blockCiphersTheory = {
               <span id="char-count" style="font-size: 0.8rem; color: #888; margin-left: 8px;">24/32</span>
             </div>
             <p id="mode-desc-note" class="ex-p" style="font-size: 0.82rem; color: #a0a0a0; margin-top: 6px;">
-              <strong>ECB Mode:</strong> Identical inputs yield identical ciphertext blocks (Notice Block 0 and Block 2 match).
+              <strong>ECB Mode:</strong> Identical inputs yield identical ciphertext blocks (with the default text, Block 0 and Block 2 match).
             </p>
           </div>
 
@@ -247,7 +247,7 @@ export const blockCiphersTheory = {
               metaInfo = `XOR Keystream #${blockNum}`;
             }
 
-            const formattedChunk = chunk.replace(/ /g, '␣');
+            const formattedChunk = esc(chunk.replace(/ /g, '␣'));
 
             html += `
               <div style="display: grid; grid-template-columns: 75px 120px 1fr auto; gap: 12px; align-items: center; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 8px 12px; border-radius: 6px; font-family: monospace; font-size: 0.88rem;">
@@ -270,7 +270,7 @@ export const blockCiphersTheory = {
             currentMode = tab.getAttribute('data-mode');
 
             if (currentMode === 'ECB') {
-              modeNote.innerHTML = '<strong>ECB Mode:</strong> Identical inputs yield identical ciphertext blocks (Notice Block 0 and Block 2 match).';
+              modeNote.innerHTML = '<strong>ECB Mode:</strong> Identical inputs yield identical ciphertext blocks (with the default text, Block 0 and Block 2 match).';
             } else if (currentMode === 'CBC') {
               modeNote.innerHTML = '<strong>CBC Mode:</strong> Each block is XOR\'d with the previous ciphertext block (or IV). Identical blocks now yield completely different ciphertexts!';
             } else if (currentMode === 'CTR') {

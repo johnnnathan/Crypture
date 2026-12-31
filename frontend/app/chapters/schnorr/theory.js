@@ -76,7 +76,7 @@ export const schnorrChapter = {
           text: '$c = h(p \\parallel g \\parallel A \\parallel V \\parallel m)$',
           style: 'font-family: monospace; background: rgba(255,255,255,0.05); padding: 8px 12px; border-left: 3px solid #10b981; margin: 10px 0;'
         },
-        p('The signature for message $m$ consists of the pair $(V, r)$ [or $(c, r)$]. Anyone with public key $A$ can recompute $c$ and check if $V = g^r \\cdot A^c$.'),
+        p('The signature for message $m$ consists of the pair $(V, r)$ [or $(c, r)$]. Anyone with public key $A$ can recompute $c$ and check if $V = g^r \\cdot A^c \\bmod p$.'),
         {
           text: '⚠️ CRITICAL WARNING: Nonce Reuse Vulnerability',
           class: 'ex-p-warning',
@@ -92,19 +92,17 @@ export const schnorrChapter = {
       title: 'Exercise 1 — Understanding Schnorr Protocols',
       items: [
         {
-          num: '1.1',
           title: 'Verification Equation',
           bodyHtml: p('In the Schnorr authentication protocol, if $v = 15$, $c = 3$, $a = 4$, and $q = 100$, what is the value of response $r$?'),
           hint: 'Recall that response $r = (v - c \\cdot a) \\bmod q$.',
           input: {
-            type: 'text',
+            type: 'number',
             placeholder: 'r = ...',
             width: '120px'
           },
           check: (parsedValue) => {
-            const num = parseInt(parsedValue, 10);
             // r = (15 - 3 * 4) mod 100 = (15 - 12) = 3
-            const correct = num === 3;
+            const correct = parsedValue === 3;
             return {
               correct,
               message: correct
@@ -114,7 +112,6 @@ export const schnorrChapter = {
           }
         },
         {
-          num: '1.2',
           title: 'The Fiat-Shamir Transformation',
           bodyHtml: p('What component replaces the verifier’s interactive challenge $c$ in the Fiat-Shamir transformation?'),
           input: {

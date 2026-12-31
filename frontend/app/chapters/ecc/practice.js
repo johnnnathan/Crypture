@@ -1,59 +1,52 @@
-import { bin, hex, ascii, getRandomByte } from '../../exercise-kit.js';
+import { createDynamicExercise } from '../../exercise-kit.js';
 
-/**
- * Extended Modular Inverse Helper (Extended Euclidean Algorithm)
- */
-function modInverse(a, m) {
-  let m0 = m;
-  let y = 0, x = 1;
-  if (m === 1) return 0;
-  a = ((a % m) + m) % m;
-  while (a > 1) {
-    let q = Math.floor(a / m);
-    let t = m;
-    m = a % m;
-    a = t;
-    t = y;
-    y = x - q * y;
-    x = t;
+// Toy curve y² = x³ + 5x + 4 over F_13. Its group has 17 elements, a prime,
+// so every point except the point at infinity generates the whole group.
+const P = 13;
+const A = 5;
+const B = 4;
+const ORDER = 17;
+
+const mod = (x, m) => ((x % m) + m) % m;
+const randInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+const pick = (list) => list[randInt(0, list.length - 1)];
+const show = (point) => `(${point.x}, ${point.y})`;
+
+/** Inverse modulo a small prime. */
+function inverse(a, m) {
+  for (let x = 1; x < m; x++) if (mod(a * x, m) === 1) return x;
+  throw new Error(`${a} has no inverse modulo ${m}`);
+}
+
+const slope = (p, q) => (p.x === q.x
+  ? mod((3 * p.x * p.x + A) * inverse(2 * p.y, P), P)
+  : mod((q.y - p.y) * inverse(q.x - p.x, P), P));
+
+/** Point addition; null is the point at infinity. */
+function add(p, q) {
+  if (!p) return q;
+  if (!q) return p;
+  if (p.x === q.x && mod(p.y + q.y, P) === 0) return null;
+  const s = slope(p, q);
+  const x = mod(s * s - p.x - q.x, P);
+  return { x, y: mod(s * (p.x - x) - p.y, P) };
+}
+
+function multiply(k, point) {
+  let result = null;
+  for (let i = 0; i < k; i++) result = add(result, point);
+  return result;
+}
+
+const POINTS = [];
+for (let x = 0; x < P; x++) {
+  for (let y = 0; y < P; y++) {
+    if (mod(y * y - (x ** 3 + A * x + B), P) === 0) POINTS.push({ x, y });
   }
-  if (x < 0) x += m0;
-  return x;
 }
 
-/**
- * Helper to construct a dynamic, re-rollable exercise item
- */
-function createDynamicExercise({ num, title, generateData, hint, inputLabel }) {
-  let currentData = generateData();
-
-  return {
-    num,
-    title,
-    renderBody() {
-      return currentData.bodyHtml;
-    },
-    hint,
-    input: { type: 'text', maxlength: 8 },
-    inputLabel,
-    check: (val) => currentData.check(val),
-
-    reroll(cardContainer) {
-      currentData = generateData();
-      const bodyEl = cardContainer.querySelector('.ex-ex-body-content');
-      if (bodyEl) {
-        bodyEl.innerHTML = currentData.bodyHtml;
-      }
-      const inputEl = cardContainer.querySelector('input');
-      const feedbackEl = cardContainer.querySelector('.ex-feedback');
-      if (inputEl) inputEl.value = '';
-      if (feedbackEl) {
-        feedbackEl.className = 'ex-feedback';
-        feedbackEl.textContent = '';
-      }
-    }
-  };
-}
+const rows = (...items) => `<div class="ex-data-block">${items.map(([label, value]) =>
+  `<div class="ex-data-row"><span>${label}</span><span class="accent">${value}</span></div>`).join('')}</div>`;
 
 export const eccPractice = {
   id: 'ecc-practice',
@@ -73,105 +66,98 @@ export const eccPractice = {
       title: 'Finite Field Arithmetic Drills',
       html: `
         <p class="ex-p">
-          Practice evaluating point operations, point decompression, ECDH secrets, and cycle-based discrete logarithm attacks using curve $y^2 = x^3 + 5x + 4 \\pmod{13}$.
+          Practice evaluating point operations, point decompression, ECDH secrets, and collision-based discrete logarithm attacks using curve $y^2 = x^3 + ${A}x + ${B} \\pmod{${P}}$. Its group has prime order $n = ${ORDER}$.
         </p>`
     },
     {
       kind: 'exerciseGroup',
       title: 'Drills',
       items: [
-        /* -----------------------------------------------------------------
-         * Drill 1: Point Doubling [2]G
-         * ----------------------------------------------------------------- */
         createDynamicExercise({
-          num: 'P3.1',
-          title: 'Point Doubling: Compute [2]G',
-          hint: 'Calculate λ = (3x² + a)/(2y) mod 13. Then x₃ = λ² - 2x mod 13.',
-          inputLabel: '[2]G x-coord =',
+          title: 'Point Doubling',
+          hint: 'Calculate $\\lambda = (3x_1^2 + 5) \\cdot (2y_1)^{-1} \\bmod 13$. Then $x_3 = \\lambda^2 - 2x_1 \\bmod 13$.',
+          inputLabel: 'x-coordinate of [2]G =',
           generateData: () => {
-            const p = 13, a = 5, b = 4;
-            const G = { x: 2, y: 3 };
-
-            const num = (3 * G.x * G.x + a) % p;
-            const den = (2 * G.y) % p;
-            const lam = (num * modInverse(den, p)) % p;
-
-            const x3 = ((lam * lam - 2 * G.x) % p + p) % p;
-            const y3 = ((lam * (G.x - x3) - G.y) % p + p) % p;
-
+            const G = pick(POINTS);
+            const double = add(G, G);
+            const lambda = slope(G, G);
             return {
               bodyHtml: `
                 <div class="ex-ex-body-content">
-                  <p class="ex-p">On curve <code>y² = x³ + 5x + 4 mod 13</code>, compute the <strong>x-coordinate</strong> of <code>[2]G</code> for point <strong>G = (2, 3)</strong>:</p>
-                  <div class="ex-data-block">
-                    <div class="ex-data-row"><span>Base Point G</span><span class="mono">(2, 3)</span></div>
-                    <div class="ex-data-row"><span>Formula</span><span class="accent">λ = (3x₁² + 5) / (2y₁) mod 13</span></div>
-                  </div>
+                  <p class="ex-p">Compute the <strong>x-coordinate</strong> of $[2]G$.</p>
+                  ${rows(['Point $G$', show(G)])}
                 </div>`,
-              check: (val) => parseInt(val, 10) === x3
-                ? { correct: true, message: `Correct! λ = ${lam}, [2]G = (${x3}, ${y3}).` }
-                : { correct: false, message: `Incorrect. Hints: λ = 5, x₃ = 5² - 4 = 21 ≡ 8 mod 13.` }
+              check: (val) => val === double.x
+                ? { correct: true, message: `Correct! $\\lambda = ${lambda}$ and $[2]G = ${show(double)}$.` }
+                : { correct: false, message: `Incorrect. Start with the slope: $\\lambda = ${mod(3 * G.x * G.x + A, P)} \\cdot ${mod(2 * G.y, P)}^{-1} \\bmod ${P}$.` }
             };
           }
         }),
 
-        /* -----------------------------------------------------------------
-         * Drill 2: Point Decompression
-         * ----------------------------------------------------------------- */
         createDynamicExercise({
-          num: 'P3.2',
           title: 'Point Decompression',
-          hint: 'Evaluate y² = x³ + 5x + 4 mod 13. Test candidates for y and pick the one matching the parity bit.',
+          hint: 'Evaluate $x^3 + 5x + 4 \\bmod 13$, test candidates for $y$, and pick the one with the right parity.',
           inputLabel: 'y =',
           generateData: () => {
-            const p = 13, a = 5, b = 4;
-            const x = 6; 
-            const parity = 0; 
-            const expectedY = 4;
-
+            const { x, y } = pick(POINTS);
+            const square = mod(y * y, P);
+            const parity = y % 2;
             return {
               bodyHtml: `
                 <div class="ex-ex-body-content">
-                  <p class="ex-p">Decompress Bob's public key given compressed pair <code>(x, parity) = (${x}, ${parity})</code> on curve <code>y² = x³ + 5x + 4 mod 13</code>:</p>
-                  <div class="ex-data-block">
-                    <div class="ex-data-row"><span>Compressed x</span><span class="mono">${x}</span></div>
-                    <div class="ex-data-row"><span>Parity (y mod 2)</span><span class="accent">${parity} (Even)</span></div>
-                  </div>
+                  <p class="ex-p">Bob sent his public key in compressed form: the x-coordinate and the parity of $y$. Recover $y$.</p>
+                  ${rows(['Compressed $x$', x], ['Parity ($y \\bmod 2$)', `${parity} (${parity ? 'odd' : 'even'})`])}
                 </div>`,
-              check: (val) => parseInt(val, 10) === expectedY
-                ? { correct: true, message: `Decompressed! y² = 3 mod 13. Possible y ∈ {4, 9}. Since parity is 0, y = 4.` }
-                : { correct: false, message: `Incorrect. Find y such that y² ≡ 3 mod 13 and y is even.` }
+              check: (val) => val === y
+                ? { correct: true, message: `Correct! $y^2 \\equiv ${square} \\pmod{${P}}$ has solutions ${Math.min(y, P - y)} and ${Math.max(y, P - y)}, and the ${parity ? 'odd' : 'even'} one is ${y}.` }
+                : { correct: false, message: `Incorrect. Find $y$ between 0 and ${P - 1} such that $y^2 \\equiv ${square} \\pmod{${P}}$ and $y$ is ${parity ? 'odd' : 'even'}.` }
             };
           }
         }),
 
-        /* -----------------------------------------------------------------
-         * Drill 3: ECDH Shared Secret
-         * ----------------------------------------------------------------- */
         createDynamicExercise({
-          num: 'P3.3',
-          title: 'ECDH Shared Secret Agreement',
-          hint: 'The shared secret point is P = [a]B = [3](6, 4). Extract the x-coordinate.',
-          inputLabel: 'Shared Secret x =',
+          title: 'ECDH Shared Secret',
+          hint: 'The shared point is $[a]B$. Build it with doublings and additions, then take the x-coordinate.',
+          inputLabel: 'Shared secret x =',
           generateData: () => {
-            const expectedSecretX = 8; 
-
+            const a = randInt(3, 5);
+            const bob = pick(POINTS);
+            const shared = multiply(a, bob);
             return {
               bodyHtml: `
                 <div class="ex-ex-body-content">
-                  <p class="ex-p">Alice has private key <code>a = 3</code> and receives Bob's public key <code>B = (6, 4)</code>. Compute the shared secret x-coordinate (<code>x<sub>P</sub></code> where <code>P = [3]B</code>):</p>
-                  <div class="ex-data-block">
-                    <div class="ex-data-row"><span>Alice Private Key (a)</span><span class="mono">3</span></div>
-                    <div class="ex-data-row"><span>Bob Public Key (B)</span><span class="accent">(6, 4)</span></div>
-                  </div>
+                  <p class="ex-p">Alice receives Bob's public key $B$. Compute the x-coordinate of their shared secret $[a]B$.</p>
+                  ${rows(["Alice's private key $a$", a], ["Bob's public key $B$", show(bob)])}
                 </div>`,
-              check: (val) => parseInt(val, 10) === expectedSecretX
-                ? { correct: true, message: `Key Agreed! [3]B = (8, 6), so the shared secret x-coordinate is 8.` }
-                : { correct: false, message: `Incorrect. Compute [2]B = (11, 5), then B + [2]B = (8, 6).` }
+              check: (val) => val === shared.x
+                ? { correct: true, message: `Correct! $[${a}]B = ${show(shared)}$.` }
+                : { correct: false, message: `Incorrect. $[2]B = ${show(add(bob, bob))}$. Continue from there to $[${a}]B$.` }
+            };
+          }
+        }),
+
+        createDynamicExercise({
+          title: 'Pollard’s Rho: Using a Collision',
+          hint: 'If $[a_1]G + [b_1]Q = [a_2]G + [b_2]Q$ and $Q = [d]G$, then $a_1 + b_1 d \\equiv a_2 + b_2 d \\pmod n$. Solve for $d$.',
+          inputLabel: 'd =',
+          generateData: () => {
+            const d = randInt(2, ORDER - 1);
+            const a1 = randInt(0, ORDER - 1);
+            const b1 = randInt(0, ORDER - 1);
+            const b2 = mod(b1 + randInt(1, ORDER - 1), ORDER);
+            const a2 = mod(a1 + (b1 - b2) * d, ORDER);
+            return {
+              bodyHtml: `
+                <div class="ex-ex-body-content">
+                  <p class="ex-p">Pollard's Rho walks through points of the form $[a]G + [b]Q$ until it reaches the same point twice. It found the collision below for a public key $Q = [d]G$. Recover the private key $d$ in a group of order $n = ${ORDER}$.</p>
+                  ${rows(['First visit $(a_1, b_1)$', `(${a1}, ${b1})`], ['Second visit $(a_2, b_2)$', `(${a2}, ${b2})`])}
+                </div>`,
+              check: (val) => val === d
+                ? { correct: true, message: `Correct! $d \\equiv (${a1} - ${a2}) \\cdot (${b2} - ${b1})^{-1} \\equiv ${d} \\pmod{${ORDER}}$.` }
+                : { correct: false, message: `Incorrect. Solve $d \\equiv (a_1 - a_2) \\cdot (b_2 - b_1)^{-1} \\pmod{${ORDER}}$ and give a result between 0 and ${ORDER - 1}.` }
             };
           }
         })
-
       ]
     }
   ]
