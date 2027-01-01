@@ -17,7 +17,7 @@ export const rsaTheoryChapter = {
       title: 'Introduction to RSA Cryptography',
       content: [
         p('RSA (Rivest–Shamir–Adleman) is a widely used public-key cryptosystem designed in 1977. Unlike symmetric ciphers that share a single key, RSA relies on an **asymmetric key pair**: a **Public Key** $(n, e)$ for encryption and a **Private Key** $(n, d)$ for decryption or signing.'),
-        p('The security of textbook RSA relies on the practical difficulty of **factoring large prime numbers**. Computing Euler\'s totient function $\\varphi(n)$ on a composite modulus $n = p \\cdot q$ is computationally as hard as factoring $n$.')
+        p('The security of textbook RSA relies on the practical difficulty of **factoring the product of two large primes**. Computing Euler\'s totient function $\\varphi(n)$ on a composite modulus $n = p \\cdot q$ is computationally as hard as factoring $n$.')
       ]
     },
 
@@ -268,14 +268,19 @@ export const rsaTheoryChapter = {
           return { result, steps };
         }
 
+        const traceRuns = new Map();
+
         // ── Key Generation (Steps 1 & 2) ─────────────────────────────────
         function computeKeys() {
           const pVal = parseInt(pSelect.value, 10);
           const qVal = parseInt(qSelect.value, 10);
           if (pVal === qVal) {
             alert('p and q need to be two different primes.');
-            return false;
+            pSelect.value = String(state.p);
+            qSelect.value = String(state.q);
+            return;
           }
+          clearMessage(); // A message locked with the old key cannot be unlocked with the new one.
           const n = pVal * qVal;
           const phi = (pVal - 1) * (qVal - 1);
           const e = pickE(phi);
@@ -292,8 +297,6 @@ export const rsaTheoryChapter = {
           page.querySelector('#rsa-pub-e').textContent = String(e);
           page.querySelector('#rsa-priv-n').textContent = String(n);
           page.querySelector('#rsa-priv-d').textContent = String(d);
-
-          return true;
         }
 
         pSelect.addEventListener('change', computeKeys);
@@ -308,9 +311,12 @@ export const rsaTheoryChapter = {
         const encryptResult = page.querySelector('#rsa-encrypt-result');
 
         function renderTraceRows(tbody, steps, onDone) {
+          const run = {}; // Clearing the table or pressing the button again stops an earlier run.
+          traceRuns.set(tbody, run);
           tbody.innerHTML = '';
           let i = 0;
           function addRow() {
+            if (traceRuns.get(tbody) !== run) return;
             if (i >= steps.length) { onDone(); return; }
             const step = steps[i];
             const tr = document.createElement('tr');
@@ -342,6 +348,7 @@ export const rsaTheoryChapter = {
           });
 
           page.querySelector('#rsa-decrypt-c-in').textContent = String(state.c);
+          clearDecryption();
         });
 
         // ── Decrypt (Step 4) ─────────────────────────────────────────────
@@ -367,7 +374,7 @@ export const rsaTheoryChapter = {
             div.className = match ? 'rsa-success' : 'rsa-fail';
             div.textContent = match
               ? `Recovered message = ${trace.result} — matches your original! The private key undid exactly what the public key locked.`
-              : `❌ Recovered ${trace.result}, expected ${state.m}. Try regenerating keys and locking again.`;
+              : `❌ Recovered ${trace.result}, expected ${state.m}. Go back and lock the message again.`;
             decryptResultEl.appendChild(div);
           });
         });
@@ -385,18 +392,29 @@ export const rsaTheoryChapter = {
           nextBtn.textContent = n === 4 ? 'Restart ↺' : 'Next →';
         }
 
-        function resetSim() {
+        function clearDecryption() {
+          traceRuns.delete(decryptTraceBody);
+          decryptAnim.style.display = 'none';
+          decryptTraceWrap.style.display = 'none';
+          decryptTraceBody.innerHTML = '';
+          decryptResultEl.innerHTML = '';
+        }
+
+        function clearMessage() {
           state.m = undefined;
           state.c = undefined;
+          traceRuns.delete(encryptTraceBody);
           msgInput.value = '';
           encryptAnim.style.display = 'none';
           encryptTraceWrap.style.display = 'none';
           encryptTraceBody.innerHTML = '';
           encryptResult.style.display = 'none';
-          decryptAnim.style.display = 'none';
-          decryptTraceWrap.style.display = 'none';
-          decryptTraceBody.innerHTML = '';
-          decryptResultEl.innerHTML = '';
+          page.querySelector('#rsa-decrypt-c-in').textContent = '—';
+          clearDecryption();
+        }
+
+        function resetSim() {
+          clearMessage();
           setStep(1);
         }
 

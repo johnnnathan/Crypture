@@ -18,13 +18,12 @@ export const rsaPracticeChapter = {
       title: 'Exercise Group 1 — Manual Computations',
       items: [
         {
-          num: '1.1',
           title: 'Computing Euler\'s Totient Function',
           bodyHtml: p('Given primes $p = 19$ and $q = 23$, calculate the value of $\\varphi(n)$ for $n = p \\cdot q$.'),
           hint: 'Use the property φ(n) = (p - 1)(q - 1).',
           input: {
             type: 'number',
-            placeholder: 'e.g. 396',
+            placeholder: 'Whole number',
             width: '180px'
           },
           check: (parsedValue) => ({
@@ -35,7 +34,6 @@ export const rsaPracticeChapter = {
           })
         },
         {
-          num: '1.2',
           title: 'Manual RSA Decryption',
           bodyHtml: p('Alice receives ciphertext $C\' = 384$. Given her public modulus $n = 437$ and private key exponent $d = 283$, decrypt $C\'$ to recover $m$.'),
           hint: 'Compute m = 384²⁸³ mod 437.',
@@ -52,7 +50,6 @@ export const rsaPracticeChapter = {
           })
         },
         {
-          num: '1.3',
           title: 'Textbook RSA Vulnerability',
           bodyHtml: p('Which property of textbook RSA allows an attacker to forge a signature $s_3$ for message $m_3 = m_1 \\cdot m_2 \\pmod n$ from valid signatures $s_1$ and $s_2$?'),
           input: {

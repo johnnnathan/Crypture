@@ -1,3 +1,4 @@
+import re
 import unittest
 import time
 import json
@@ -213,10 +214,6 @@ class TestChapterLayout(unittest.TestCase):
                         if (code.includes('rsa-private-key-challenge')) {
                             return JSON.stringify({result: {p: 11, q: 13, e: 7}});
                         }
-                        if (code.includes('get_challenge_payload')) {
-                            return JSON.stringify({result: {iv_hex: '00'.repeat(16),
-                                                           ciphertext: '11'.repeat(16)}});
-                        }
                         return JSON.stringify({result: true});
                     }
                 };
@@ -268,13 +265,510 @@ class TestChapterLayout(unittest.TestCase):
                 "el => getComputedStyle(el).wordBreak"), "break-all")
 
             page.evaluate("document.querySelector('[data-chapter-id=\"aes-padding-oracle\"]').click()")
-            page.locator("#oracle-content").wait_for(state="visible", timeout=30000)
             page.locator("#screen-ch-aes-padding-oracle #btn-query-oracle").click()
-            feedback = page.locator("#oracle-feedback.success")
+            feedback = page.locator("#oracle-feedback.ok")
             feedback.wait_for(state="visible")
             self.assertIn("VALID PADDING", feedback.inner_text())
             self.assertEqual(feedback.evaluate("el => getComputedStyle(el).borderTopWidth"), "1px")
             browser.close()
+
+
+class LessonTestCase(unittest.TestCase):
+    """Shared browser and helpers for tests that use a lesson the way a learner does."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch(headless=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+
+    def open_lesson(self, lesson):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.goto(BASE_URL)
+        page.wait_for_selector("#wasm-status-text:has-text('core engines ready')")
+        page.locator("#btn-open-exercises").click()
+        page.evaluate("id => document.querySelector(`[data-chapter-id=\"${id}\"]`).click()", lesson)
+        return page, page.locator(f"#screen-ch-{lesson}")
+
+    def enter(self, box, text):
+        """Insert text as typing does, so the box's length limit applies."""
+        box.fill("")
+        box.focus()
+        box.page.keyboard.insert_text(text)
+        self.assertEqual(box.input_value(), text, "The box cut off the answer")
+
+    def submit(self, screen, answer, position=-1):
+        card = screen.locator(".ex-exercise").nth(position)
+        self.enter(card.locator("input").first, answer)
+        card.locator(".btn-check").click()
+        return card.locator(".ex-feedback").inner_text()
+
+    def assert_solved_by(self, screen, answer):
+        self.assertTrue(self.submit(screen, answer[:-2] + "?}").startswith("✗"))
+        self.assertTrue(self.submit(screen, answer).startswith("✓"))
+
+
+class TestChallengeSolutions(LessonTestCase):
+    """Solve each challenge through its own page, typing into the boxes a learner uses."""
+
+    def test_xor_masked_linear_system(self):
+        _, screen = self.open_lesson("xor-ctf")
+        text = screen.inner_text()
+        rows = re.findall(r"c(\d)\s*=\s*((?:p\d\s*⊕?\s*)+)", re.sub(r"\s+", "", text))
+        self.assertEqual([int(bit) for bit, _ in rows], list(range(7, -1, -1)))
+        matrix = [[int(bit) for bit in re.findall(r"p(\d)", terms)] for _, terms in rows]
+        encrypt = lambda p: sum((sum(p >> bit & 1 for bit in terms) % 2) << (7 - i)
+                                for i, terms in enumerate(matrix))
+        decrypt = {encrypt(p): p for p in range(256)}
+        self.assertEqual(len(decrypt), 256)
+        kept = [int(data, 16) for mask, data in re.findall(r"\[([01]{8}), 0x(\w\w)\]", text)
+                if mask.count("1") % 2]
+        self.assert_solved_by(screen, "FLAG{%s}" % "".join(chr(decrypt[c]) for c in kept))
+
+    def test_caesar_drift(self):
+        _, screen = self.open_lesson("caesar-ctf")
+        ciphertext = re.search(r"Ciphertext: (\S+)", screen.inner_text())[1]
+        letters = [ord(c) - 65 for c in ciphertext if c.isalpha()]
+        shift = [(letters[i] - (ord("FLAG"[i]) - 65)) % 26 for i in range(4)]
+        plain = iter([chr((c - shift[i % 4]) % 26 + 65) for i, c in enumerate(letters)])
+        self.assert_solved_by(screen, "".join(next(plain) if c.isalpha() else c for c in ciphertext))
+
+    def test_pulc_codebook(self):
+        _, screen = self.open_lesson("pulc256-ctf")
+        screen.locator("#btn-get-ciphertext").click()
+        self.enter(screen.locator("#pulc-oracle-input"), bytes(range(256)).hex())
+        screen.locator("#btn-query-oracle").click()
+        log = screen.locator("#pulc-term-log").text_content()
+        target = bytes.fromhex(re.search(r"\(hex\): ([0-9a-f]+)", log)[1])
+        codebook = bytes.fromhex(re.search(r"Output: ([0-9a-f]+)", log)[1])
+        self.assert_solved_by(screen, "".join(chr(codebook.index(c)) for c in target))
+
+    def test_ctr_nonce_reuse(self):
+        _, screen = self.open_lesson("ctr-nonce-reuse-ctf")
+        lines = lambda: screen.locator("#ctr-term-log .term-line").all_text_contents()
+        screen.locator("#btn-get-ctr-ciphertext").click()
+        target = bytes.fromhex(lines()[-1].split()[-1])
+        self.enter(screen.locator("#ctr-oracle-input"), "00" * len(target))
+        screen.locator("#btn-query-ctr-oracle").click()
+        keystream = bytes.fromhex(lines()[-1].split()[-1])
+        memo = bytes(a ^ b for a, b in zip(target, keystream)).decode()
+        self.assert_solved_by(screen, re.search(r"FLAG\{.*?\}", memo)[0])
+
+    def test_des_byte_at_a_time(self):
+        _, screen = self.open_lesson("des-ctf")
+
+        def query(prefix):
+            screen.locator("#des-prefix-input").fill(prefix.hex())
+            screen.locator("#des-oracle-btn").click()
+            return screen.locator("#des-oracle-output").inner_text().split(" | ")
+
+        self.assertIn("".join(query(b"")), screen.locator(".ex-exercise .ex-code-banner").inner_text())
+        flag = b""
+        while not flag.endswith(b"}"):
+            wanted = query(b"A" * (7 - len(flag) % 8))[len(flag) // 8]
+            start = (b"A" * 7 + flag)[-7:]
+            for first in range(32, 127, 16):
+                guesses = range(first, min(first + 16, 127))
+                blocks = query(b"".join(start + bytes([guess]) for guess in guesses))[:len(guesses)]
+                if wanted in blocks:
+                    flag += bytes([guesses[blocks.index(wanted)]])
+                    break
+            else:
+                self.fail(f"No match after {flag}")
+        self.assert_solved_by(screen, flag.decode())
+
+    def test_des_key_search(self):
+        from Crypto.Cipher import DES  # The library the lesson recommends for this search.
+
+        page, screen = self.open_lesson("des-bruteforce-ctf")
+        known = bytes.fromhex(screen.locator("#known-plaintext-banner").inner_text().split()[-1])
+        with page.expect_download() as download:
+            screen.locator("#dl-ciphertext-btn").click()
+        with open(download.value.path()) as intercept:
+            ciphertext = bytes.fromhex(intercept.read())
+        for number in range(2**20):
+            if number & 0x010101:
+                continue  # DES ignores the lowest bit of each key byte, so these keys are repeats.
+            cipher = DES.new(number.to_bytes(8, "big"), DES.MODE_ECB)
+            if cipher.decrypt(ciphertext[:8]).startswith(known):
+                break
+        memo = cipher.decrypt(ciphertext).decode()
+        self.assert_solved_by(screen, re.search(r"CTF\{.*?\}", memo)[0])
+
+    def test_rsa_private_key(self):
+        """Uses the real Python engine, which the browser downloads from the Pyodide CDN."""
+        _, screen = self.open_lesson("rsa-practice")
+        screen.locator("#py-rsa-content").wait_for(timeout=90000)
+        p, q, e = (int(screen.locator(f"#py-rsa-{name}").inner_text()) for name in "pqe")
+        d = pow(e, -1, (p - 1) * (q - 1))
+        for answer, result in ((d + 1, "error"), (d, "success")):
+            self.enter(screen.locator("#py-rsa-input"), str(answer))
+            screen.locator("#py-rsa-submit").click()
+            screen.locator(f"#py-rsa-fb.{result}").wait_for()
+
+    def test_aes_bit_flipping(self):
+        _, screen = self.open_lesson("aes-bitflip")
+        for padding in ("", "A" * 240):
+            self.enter(screen.locator("#bf-input"), "adminXtrue" + padding)
+            screen.locator("#bf-encrypt-btn").click()
+            ciphertext = screen.locator("#bf-ct-output").input_value()
+            self.assertIn("does not contain", self.submit(screen, ciphertext))
+            forged = bytearray.fromhex(ciphertext)
+            forged[21] ^= ord("X") ^ ord("=")
+            self.assertIn("Success", self.submit(screen, forged.hex()))
+
+    def test_aes_padding_oracle(self):
+        _, screen = self.open_lesson("aes-padding-oracle")
+
+        def valid_ivs(ivs, block):
+            screen.locator("#input-oracle-iv").fill("\n".join(iv.hex() for iv in ivs))
+            screen.locator("#input-oracle-ct").fill(block.hex())
+            screen.locator("#btn-query-oracle").click()
+            feedback = screen.locator("#oracle-feedback").text_content()
+            if len(ivs) == 1:
+                return ivs if "INVALID" not in feedback else []
+            return [bytes.fromhex(iv) for iv in re.findall(r"^[0-9a-f]{32}$", feedback, re.M)]
+
+        previous = bytes.fromhex(screen.locator("#target-iv").inner_text())
+        ciphertext = bytes.fromhex(screen.locator("#target-ct").inner_text())
+        plain = b""
+        for start in range(0, len(ciphertext), 16):
+            block = ciphertext[start:start + 16]
+            decrypted = bytearray(16)
+            for i in range(15, -1, -1):
+                pad = 16 - i
+                tail = bytes(byte ^ pad for byte in decrypted[i + 1:])
+                found = valid_ivs([bytes(i) + bytes([guess]) + tail for guess in range(256)], block)
+                if i == 15:  # Rule out padding longer than one byte.
+                    found = [iv for iv in found if valid_ivs([iv[:14] + bytes([iv[14] ^ 1]) + iv[15:]], block)]
+                self.assertEqual(len(found), 1)
+                decrypted[i] = found[0][i] ^ pad
+            plain += bytes(a ^ b for a, b in zip(decrypted, previous))
+            previous = block
+        flag = plain[:-plain[-1]].decode()
+        self.enter(screen.locator("#input-flag"), flag)
+        screen.locator("#btn-submit-flag").click()
+        self.assertTrue(screen.locator("#submit-feedback").inner_text().startswith("✓"))
+
+    def test_aes_iv_as_key(self):
+        page, screen = self.open_lesson("aes-iv-key")
+        refusals = []
+        page.on("dialog", lambda dialog: (refusals.append(dialog.message), dialog.accept()))
+
+        def oracle(name, value):
+            screen.locator(f"#ivk-{name}-in").fill(value)
+            screen.locator(f"#ivk-{name}-btn").click()
+            return screen.locator(f"#ivk-{name}-out").input_value()
+
+        target = screen.locator("#ivkey-target-banner").inner_text().split()[-1]
+        self.assertEqual(oracle("dec", target), "")
+        self.assertIn("Refused", refusals[0])
+        first = oracle("enc", "00" * 16)[:32]
+        plain = bytes.fromhex(oracle("dec", first + "00" * 16 + first))
+        key = bytes(a ^ b for a, b in zip(plain[:16], plain[32:]))
+        flag = page.evaluate("""async ([key, data]) => {
+            const bytes = hex => Uint8Array.from(hex.match(/../g), pair => parseInt(pair, 16));
+            const aes = await crypto.subtle.importKey('raw', bytes(key), 'AES-CBC', false, ['decrypt']);
+            return new TextDecoder().decode(await crypto.subtle.decrypt(
+                {name: 'AES-CBC', iv: bytes(key)}, aes, bytes(data)));
+        }""", [key.hex(), target])
+        self.assert_solved_by(screen, flag)
+
+    def test_maccelijk_forgery(self):
+        _, screen = self.open_lesson("aes-maccelijk")
+        block, zero = "00112233445566778899aabbccddeeff", "00" * 16
+
+        def query(message):
+            self.enter(screen.locator("#mac-query-input"), message)
+            screen.locator("#mac-query-btn").click()
+            return screen.locator("#mac-tag-output").input_value()
+
+        def verify(message, tag):
+            self.enter(screen.locator("#vfy-msg-input"), message)
+            self.enter(screen.locator("#vfy-tag-input"), tag)
+            screen.locator("#vfy-check-btn").click()
+            return screen.locator("#vfy-result-fb").inner_text()
+
+        self.assertEqual(query("0011"), "")  # Malformed input must not use up the query.
+        message = block + zero + zero
+        tag = query(message)
+        self.assertTrue(screen.locator("#mac-query-btn").is_disabled())
+        self.assertIn("already gave you", verify(message, tag))
+        self.assertTrue(screen.locator("#vfy-check-btn").is_disabled())
+
+        screen.locator("#mac-reset-btn").click()
+        old_tag, tag = tag, query(message)
+        self.assertNotEqual(tag, old_tag)
+        extension = "%032x" % (int(block, 16) ^ int(tag, 16))
+        self.assertIn("Forgery accepted", verify(block + extension + zero + zero, tag))
+
+        for position, answer in enumerate(("zero-n1", "nonzero")):
+            card = screen.locator(".ex-exercise").nth(position)
+            card.locator(f"input[value='{answer}']").check()
+            card.locator(".btn-check").click()
+            self.assertTrue(card.locator(".ex-feedback").inner_text().startswith("✓"))
+
+    def test_sha1_collision_extension(self):
+        _, screen = self.open_lesson("sha1-collision-extension")
+        s, m, m_prime, target = screen.locator("#collision-materials code").all_inner_texts()
+        self.assertNotEqual(m, m_prime)
+        digests = []
+        for box, message in (("a", s + m + target), ("b", s + m_prime + target)):
+            self.enter(screen.locator(f"#msg-{box}-input"), message)
+            digests.append(hashlib.sha1(bytes.fromhex(message)).hexdigest())
+        self.assertEqual(digests[0], digests[1])
+        screen.locator("#submit-ctf-btn").click()
+        self.assertIn("Collision demonstrated", screen.locator("#ctf-feedback").inner_text())
+
+
+class TestLessonDrills(LessonTestCase):
+    """Check the randomized drills and simulators against results calculated here."""
+
+    def check_drills(self, lesson, solvers, rounds=40):
+        _, screen = self.open_lesson(lesson)
+        cards = screen.locator(".ex-exercise:has(.btn-reroll)").element_handles()
+        self.assertEqual(len(cards), len(solvers))
+        answer = """(card, text) => {
+            card.querySelector('input').value = text;
+            card.querySelector('.btn-check').click();
+            return card.querySelector('.ex-feedback').textContent;
+        }"""
+        for card, solve in zip(cards, solvers):
+            seen, previous = set(), None
+            for _ in range(rounds):
+                task, values = card.evaluate("""card => [
+                    card.querySelector('.ex-body-target').textContent.replace(/\\s+/g, ' '),
+                    [...card.querySelectorAll('.ex-data-row .accent')].map(value => value.textContent)]""")
+                self.assertNotEqual(task, previous, "Randomize Values changed nothing")
+                previous = task
+                seen.add(task)
+                right = solve(values, task)
+                wrong = right[:-1] + ("1" if right[-1] == "0" else "0") if isinstance(right, str) else right + 3
+                if not isinstance(right, str):
+                    self.assertGreaterEqual(right, 0, task)
+                self.assertTrue(card.evaluate(answer, str(right)).startswith("✓"), (task, right))
+                self.assertTrue(card.evaluate(answer, str(wrong)).startswith("✗"), (task, wrong))
+                card.evaluate("card => card.querySelector('.btn-reroll').click()")
+            self.assertGreaterEqual(len(seen), 4)
+
+    def test_fixed_questions(self):
+        find = lambda pattern: lambda text: int(re.search(pattern, text)[1])
+
+        def caesar_word(text):
+            word, shift = re.search(r"P = ([A-Z]+)\s+Shift = (\d+)", text).groups()
+            return "".join(chr((ord(c) - 65 + int(shift)) % 26 + 65) for c in word)
+
+        def caesar_key(text):
+            cipher, plain = re.search(r"is ([A-Z]+)\..*'([A-Z]+)'", text).groups()
+            return (ord(cipher[0]) - ord(plain[0])) % 26
+
+        def rsa_decrypt(text):
+            c, n, d = (find(name + r" = (\d+)")(text) for name in ("C'", "n", "d"))
+            return pow(c, d, n)
+
+        questions = {
+            ("data-foundations", 0): lambda text: format(int(re.search(r"0x(\w\w)", text)[1], 16), "08b"),
+            ("data-foundations", 1): lambda text: format(find(r"value of (\d+)")(text), "02x"),
+            ("caesar", 0): caesar_word,
+            ("caesar", 1): caesar_key,
+            ("aes-theory", 0): lambda _: 10,
+            ("hash-theory", 0): lambda _: hashlib.sha256().digest_size * 8,
+            ("sponge-theory", 0): lambda text: find(r"c = (\d+)")(text) // 2,
+            ("schnorr-zkp", 0): lambda text: (find(r"v = (\d+)")(text) - find(r"c = (\d+)")(text)
+                                              * find(r"a = (\d+)")(text)) % find(r"q = (\d+)")(text),
+            ("rsa-practice", 0): lambda text: (find(r"p = (\d+)")(text) - 1) * (find(r"q = (\d+)")(text) - 1),
+            ("rsa-practice", 1): rsa_decrypt,
+        }
+        for (lesson, position), solve in questions.items():
+            with self.subTest(lesson=lesson, position=position):
+                _, screen = self.open_lesson(lesson)
+                text = screen.locator(".ex-exercise").nth(position).locator(".ex-body-target").text_content()
+                answer = str(solve(re.sub(r"\s+", " ", text)))
+                self.assertTrue(self.submit(screen, answer, position).startswith("✓"), answer)
+
+        _, screen = self.open_lesson("aes-theory")
+        question = screen.locator(".ex-exercise").nth(2)
+        row, column = re.search(r"0x(\w)(\w)", question.locator(".ex-body-target").inner_text()).groups()
+        table = screen.locator("table", has_text="7C").evaluate(
+            "table => [...table.rows].map(row => [...row.cells].map(cell => cell.textContent.trim()))")
+        entry = next(cells for cells in table if cells[0].upper().strip("X_").startswith(row))[int(column, 16) + 1]
+        self.assertTrue(self.submit(screen, entry, 2).startswith("✓"), entry)
+
+    def test_choice_questions_accept_exactly_one_option(self):
+        page, _ = self.open_lesson("foundations")
+        page.route("**/pyodide.mjs", lambda route: route.abort())
+        page.evaluate("document.querySelectorAll('.folder-item').forEach(item => item.click())")
+        accepted = page.evaluate("""() => [...document.querySelectorAll('.ex-exercise')]
+            .filter(card => card.querySelector('input[type=radio]'))
+            .map(card => [card.id, [...card.querySelectorAll('input[type=radio]')].filter(option => {
+                option.checked = true;
+                card.querySelector('.btn-check').click();
+                return card.querySelector('.ex-feedback').textContent.startsWith('✓');
+            }).length])""")
+        self.assertGreater(len(accepted), 25)
+        self.assertEqual([card for card in accepted if card[1] != 1], [])
+
+    def test_xor_drills(self):
+        def xor_all(_, task):
+            result = 0
+            for value in re.findall(r"[01]{8}", task):
+                result ^= int(value, 2)
+            return format(result, "08b")
+
+        self.check_drills("xor-practice", [xor_all] * 3)
+
+    def test_discrete_logarithm_drills(self):
+        number = lambda label, task: int(re.search(re.escape(label) + r"\s*(\d+)", task)[1])
+
+        def crt(_, task):
+            (r1, m1), (r2, m2) = [map(int, pair) for pair in re.findall(r"x ≡ (\d+) \(mod (\d+)\)", task)]
+            return next(x for x in range(m1 * m2) if x % m1 == r1 and x % m2 == r2)
+
+        def smooth(values, task):
+            base = re.search(r"B = \{([\d, ]+)\}", task)[1].split(",")
+            return sum(int(values[0]) % int(prime) == 0 for prime in base)
+
+        self.check_drills("dlog-cryptanalysis-practice", [
+            lambda _, task: next(m for m in range(100) if m * m >= number("n =", task)),
+            lambda _, task: pow(number("Generator (g)", task), -number("Step Size (m)", task), number("Modulus (p)", task)),
+            lambda _, task: next(x for x in range(number("n =", task)) if
+                                 pow(number("Generator (g)", task), x, number("p =", task)) == number("Target (h)", task)),
+            crt,
+            smooth,
+        ])
+
+    def test_caesar_drills(self):
+        shift = lambda word, k: "".join(chr((ord(c) - 65 + k) % 26 + 65) for c in word)
+        self.check_drills("caesar-practice", [
+            lambda v, _: shift(v[0], int(v[1])),
+            lambda v, _: shift(v[0], -int(v[1])),
+            lambda v, _: (ord(v[1][0]) - ord(v[0][0])) % 26,
+        ])
+
+    def test_schnorr_drills(self):
+        ints = lambda values: [int(value) for value in values]
+
+        def verify(values, _):
+            A, c, r = ints(values)
+            return pow(2, r, 23) * pow(A, c, 23) % 23
+
+        self.check_drills("schnorr-practice", [
+            lambda v, _: pow(2, int(v[0]), 23),
+            lambda v, _: sum(ints(v)) % 11,
+            lambda v, _: (int(v[0]) - int(v[1]) * int(v[2])) % 11,
+            verify,
+        ])
+
+    def test_ecc_drills(self):
+        points = [(x, y) for x in range(13) for y in range(13) if (y * y - x**3 - 5 * x - 4) % 13 == 0]
+        self.assertEqual(len(points) + 1, 17)
+        pair = lambda text: tuple(int(n) for n in re.findall(r"\d+", text))
+
+        def add(p, q):
+            if p[0] == q[0]:
+                slope = (3 * p[0] ** 2 + 5) * pow(2 * p[1], -1, 13)
+            else:
+                slope = (q[1] - p[1]) * pow(q[0] - p[0], -1, 13)
+            x = (slope * slope - p[0] - q[0]) % 13
+            return x, (slope * (p[0] - x) - p[1]) % 13
+
+        def shared_secret(values, _):
+            point = bob = pair(values[1])
+            for _ in range(int(values[0]) - 1):
+                point = add(point, bob)
+            self.assertIn(point, points)
+            return point[0]
+
+        def collision(values, _):
+            (a1, b1), (a2, b2) = map(pair, values)
+            return next(d for d in range(17) if (a1 + b1 * d - a2 - b2 * d) % 17 == 0)
+
+        self.check_drills("ecc-practice", [
+            lambda v, _: add(pair(v[0]), pair(v[0]))[0],
+            lambda v, _: next(y for x, y in points if x == int(v[0]) and y % 2 == int(v[1][0])),
+            shared_secret,
+            collision,
+        ])
+
+    def test_hash_drills(self):
+        number = lambda pattern, task: int(re.search(pattern, task)[1])
+
+        def permutation_calls(_, task):
+            rate, digest = number(r"r = (\d+)", task), number(r"n = (\d+)", task)
+            message = number(r"of length (\d+) bits using", task)
+            return message // rate + 1 + (digest - 1) // rate
+
+        self.check_drills("hash-practice", [
+            lambda _, task: number(r"b = (\d+)", task) - 2 * number(r"at least (\d+) bits", task),
+            lambda _, task: number(r"b = (\d+)", task) // 2 - 1,
+            permutation_calls,
+        ])
+
+    def test_sha256_visualizer_reaches_the_published_digest(self):
+        _, screen = self.open_lesson("hash-theory")
+        screen.locator("#hash-btn-step").click()
+        # Register A after round 1, from the NIST worked example for "abc".
+        self.assertEqual(screen.locator(".hash-state-cell").first.inner_text().lower()[-8:], "5d6aebcd")
+        screen.locator("#hash-btn-run").click()
+        self.assertIn(hashlib.sha256(b"abc").hexdigest(), screen.locator("#hash-step-note").inner_text())
+
+    def test_rsa_simulator_never_mixes_keys(self):
+        page, screen = self.open_lesson("rsa-theory")
+        dialogs = []
+        page.on("dialog", lambda dialog: (dialogs.append(dialog.message), dialog.accept()))
+        text = lambda selector: screen.locator(selector).inner_text()
+        go = lambda button, times: [screen.locator(f"#rsa-{button}-btn").click() for _ in range(times)]
+
+        def lock(message):
+            self.enter(screen.locator("#rsa-msg-input"), message)
+            screen.locator("#rsa-encrypt-btn").click()
+
+        go("next", 2)
+        lock("42")
+        page.wait_for_timeout(300)
+        lock("42")  # Pressing again during the trace must start it over.
+        screen.locator("#rsa-encrypt-result").wait_for()
+        e = 3
+        self.assertEqual(screen.locator("#rsa-encrypt-trace-body tr").count(),
+                         len(bin(e)) - 2 + bin(e).count("1"))
+        self.assertIn(str(pow(42, e, 17 * 23)), text("#rsa-encrypt-result"))
+
+        go("back", 2)
+        screen.locator("#rsa-p-select").select_option("23")  # Equal primes are refused.
+        self.assertEqual(len(dialogs), 1)
+        self.assertEqual(screen.locator("#rsa-p-select").input_value(), "17")
+        screen.locator("#rsa-p-select").select_option("29")
+        self.assertEqual(text("#rsa-n-out"), str(29 * 23))
+        go("next", 3)  # The old message is gone, so step 4 stays closed.
+        self.assertEqual(len(dialogs), 2)
+        self.assertFalse(screen.locator("#rsa-decrypt-btn").is_visible())
+        lock("42")
+        go("next", 1)
+        screen.locator("#rsa-decrypt-btn").click()
+        screen.locator("#rsa-decrypt-result .rsa-success").wait_for()
+
+    def test_menu_order_numbering_and_strict_numbers(self):
+        page, screen = self.open_lesson("dlog-cryptanalysis-practice")
+        numbers = page.locator(".item-num").all_text_contents()
+        sections = [int(number.split(".")[0]) for number in numbers]
+        self.assertEqual(sections, sorted(sections))
+
+        page.evaluate("document.querySelectorAll('.folder-item').forEach(item => item.click())")
+        for lesson in page.locator('[id^="screen-ch-"]').all():
+            shown = lesson.locator(".ex-ex-num").all_text_contents()
+            self.assertEqual(shown, [str(i + 1) for i in range(len(shown))], lesson.get_attribute("id"))
+
+        page.evaluate("document.querySelector('[data-chapter-id=\"aes-theory\"]').click()")
+        card = page.locator("#screen-ch-aes-theory .ex-exercise").first
+        for text, accepted in (("10xyz", False), ("10", True)):
+            self.enter(card.locator("input"), text)
+            card.locator(".btn-check").click()
+            self.assertEqual(card.locator(".ex-feedback").inner_text().startswith("✓"), accepted, text)
 
 
 class TestMathNotation(unittest.TestCase):

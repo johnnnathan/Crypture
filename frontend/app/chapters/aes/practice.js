@@ -24,7 +24,6 @@ export const aesPractice = {
       items: [
         // ── Question 1: SPN vs Feistel ─────────────────────────────────────
         {
-          num: '4.P1',
           title: 'Structural Design: SPN vs. Feistel',
           bodyHtml: `
             <p class="ex-p">
@@ -59,7 +58,6 @@ export const aesPractice = {
 
         // ── Question 2: State matrix fill order ────────────────────────────
         {
-          num: '4.P2',
           title: 'State Matrix Byte Ordering',
           bodyHtml: `
             <p class="ex-p">
@@ -86,7 +84,6 @@ export const aesPractice = {
 
         // ── Question 3: SubBytes purpose ───────────────────────────────────
         {
-          num: '4.P3',
           title: 'The Purpose of SubBytes',
           bodyHtml: `
             <p class="ex-p">
@@ -118,7 +115,6 @@ export const aesPractice = {
 
         // ── Question 4: MixColumns / diffusion ─────────────────────────────
         {
-          num: '4.P4',
           title: 'Diffusion and the Avalanche Effect',
           bodyHtml: `
             <p class="ex-p">
@@ -153,7 +149,6 @@ export const aesPractice = {
 
         // ── Question 5: Key schedule / Rcon ────────────────────────────────
         {
-          num: '4.P5',
           title: 'Purpose of the Round Constant (Rcon)',
           bodyHtml: `
             <p class="ex-p">
@@ -185,7 +180,6 @@ export const aesPractice = {
 
         // ── Question 6: Real-world AES attack surface ──────────────────────
         {
-          num: '4.P6',
           title: 'Where AES Actually Gets Broken in Practice',
           bodyHtml: `
             <p class="ex-p">
@@ -217,7 +211,6 @@ export const aesPractice = {
 
         // ── Question 7: Round count reasoning ──────────────────────────────
         {
-          num: '4.P7',
           title: 'Why AES-256 Uses More Rounds Than AES-128',
           bodyHtml: `
             <p class="ex-p">

@@ -50,8 +50,9 @@ export const baatCtf = {
           <p><strong>How to execute the Byte-at-a-Time Attack:</strong></p>
           <ul class="ex-list">
             <li><strong>Step 1 (Block Alignment):</strong> Send a 7-byte prefix (e.g., <code>"AAAAAAA"</code>). The 8th byte in the first block will be pushed to become the <strong>1st character of the secret flag</strong>. Note down the resulting 16-character hex output for Block 1.</li>
-            <li><strong>Step 2 (Dictionary Lookup):</strong> Loop through all 256 possible printable characters for the 8th byte: <code>"AAAAAAA" + guess</code>. Compare the first ciphertext block of your guess with the target ciphertext block from Step 1.</li>
-            <li><strong>Step 3 (Iterate):</strong> Once the 1st byte is found, shrink your prefix to 6 bytes (<code>"AAAAAA"</code>) to pull the 2nd byte into Block 1, and repeat!</li>
+            <li><strong>Step 2 (Dictionary Lookup):</strong> Loop through the 95 printable ASCII characters for the 8th byte: <code>"AAAAAAA" + guess</code>. Compare the first ciphertext block of your guess with the target ciphertext block from Step 1.</li>
+            <li><strong>Step 3 (Iterate):</strong> Once the 1st byte is found, shrink your prefix to 6 bytes (<code>"AAAAAA"</code>) to pull the 2nd byte into Block 1, and repeat, with the bytes you already know between the padding and your guess. After 8 bytes, compare the next ciphertext block instead.</li>
+            <li><strong>Tip:</strong> One query can hold up to 128 bytes, so you can test 16 guesses at once, one per block.</li>
           </ul>
         </div>
       `,
@@ -71,9 +72,7 @@ export const baatCtf = {
           </div>
           <div class="ex-formula-block" style="margin-top: 10px;">
             <div style="font-size: 12px; color: #94a3b8; margin-bottom: 4px;">Returned Ciphertext (DES-ECB in Hex):</div>
-            <div id="des-oracle-output" class="ex-formula" style="word-break: break-all; font-family: monospace;">
-              [ Enter prefix hex and press 'Query Oracle' ]
-            </div>
+            <div id="des-oracle-output" class="ex-formula" style="word-break: break-all; font-family: monospace;">[ Enter prefix hex and press 'Query Oracle' ]</div>
           </div>
         </div>
       `,
@@ -108,7 +107,6 @@ export const baatCtf = {
       title: 'Flag Submission',
       items: [
         {
-          num: '3.CTF',
           title: 'Recover the Full Flag',
           
           renderBody: () => {
@@ -117,7 +115,7 @@ export const baatCtf = {
             return `
               <p class="ex-p">Exploit the DES-ECB oracle to recover the full flag character by character.</p>
               <div class="ex-code-banner">
-                Base Target Ciphertext (Prefix = ""): ${challengeData.ciphertext}
+                Base Target Ciphertext (Prefix = ""): ${challengeData.get('ciphertext')}
               </div>
             `;
           },

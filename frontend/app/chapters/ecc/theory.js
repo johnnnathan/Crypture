@@ -90,12 +90,12 @@ export const eccTheory = {
     const toY = (y) => cy - y * scale;
 
     const P = { x: -1.5, y: Math.sqrt(Math.pow(-1.5, 3) + a * (-1.5) + b) };
-    const Q = { x: 0.75, y: Math.sqrt(Math.pow(0.75, 3) + a * (0.75) + b) };
+    const Q = { x: 0, y: Math.sqrt(b) };
 
     const lam = (Q.y - P.y) / (Q.x - P.x);
     const Rx = lam * lam - P.x - Q.x;
-    const RnegY = lam * (P.x - Rx) - P.y;
-    const Ry = -RnegY;
+    const Ry = lam * (P.x - Rx) - P.y; // y-coordinate of R = P + Q
+    const RnegY = -Ry;                 // -R is the third point on the secant line
 
     function drawBase() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);

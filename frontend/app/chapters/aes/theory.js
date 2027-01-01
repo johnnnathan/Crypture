@@ -102,7 +102,7 @@ export const aesTheory = {
   num: '04.1',
   tag: 'Theory',
   tagClass: 'aes',
-  title: '04 — Advanced Encryption Standard (AES)',
+  title: 'Advanced Encryption Standard (AES)',
   desc: 'The inner workings of AES: Substitution-Permutation Networks, the state matrix, the real S-Box and MixColumns math, the key schedule, and a live round-by-round visualizer.',
   concepts: [
     'Substitution-Permutation Network',
@@ -228,7 +228,7 @@ export const aesTheory = {
         'Step 2 — Affine transformation:',
         '   sᵢ′ = sᵢ ⊕ s₍ᵢ₊₄₎ ⊕ s₍ᵢ₊₅₎ ⊕ s₍ᵢ₊₆₎ ⊕ s₍ᵢ₊₇₎ ⊕ cᵢ   (indices mod 8, c = 0x63)',
       ],
-      note: 'This nonlinear inversion step is exactly what makes the S-Box resistant to linear and differential cryptanalysis — a simple XOR or lookup table alone would not have this property.',
+      note: 'This nonlinear inversion step is exactly what makes the S-Box resistant to linear and differential cryptanalysis — a linear step such as XOR or a bit permutation would not have this property.',
     },
     {
       kind: 'table',
@@ -264,9 +264,9 @@ export const aesTheory = {
     },
     {
       kind: 'formula',
-      title: 'Worked Example (FIPS-197 Appendix A test vector)',
+      title: 'Worked Example (key from FIPS-197 Appendix C.1)',
       lines: [
-        `Cipher Key:  ${FIPS_KEY}`,
+        'Cipher Key:  000102030405060708090a0b0c0d0e0f',
         'w₀=00010203  w₁=04050607  w₂=08090a0b  w₃=0c0d0e0f',
         '',
         'RotWord(w₃) = 0d0e0f0c',
@@ -275,7 +275,7 @@ export const aesTheory = {
         '',
         'w₄ = w₀ ⊕ d7ab76fe ⊕ 01000000 = d6aa74fd',
       ],
-      note: 'This exact result (d6aa74fd) is the published value in FIPS-197 — a good way to sanity-check any AES implementation you write yourself.',
+      note: 'This exact result (d6aa74fd) is the start of the first round key published in that appendix — a good way to sanity-check any AES implementation you write yourself.',
     },
 
     // ── 8. Standard Round Execution Order ────────────────────────────────
@@ -294,7 +294,7 @@ export const aesTheory = {
     {
       kind: 'custom',
       title: 'Interactive AES Round Visualizer',
-      desc: 'Step through SubBytes, ShiftRows, MixColumns, and AddRoundKey on a real 16-byte state, using the exact GF(2⁸) arithmetic defined above. Defaults are the FIPS-197 Appendix B example values, so you can check every intermediate result against the published standard.',
+      desc: 'Step through SubBytes, ShiftRows, MixColumns, and AddRoundKey on a real 16-byte state, using the exact GF(2⁸) arithmetic defined above. Defaults are the FIPS-197 Appendix B example values (a different key from the worked example above), so you can check every intermediate result against the published standard.',
       html: `
         <style>
           .aes-sim-wrap { display: flex; flex-direction: column; gap: 14px; }
@@ -406,17 +406,14 @@ export const aesTheory = {
       title: 'Check Your Understanding',
       items: [
         {
-          num: '4.1',
           title: 'AES-128 Round Count',
           bodyHtml: `<p class="ex-p">How many transformation rounds does <strong>AES-128</strong> execute in total?</p>`,
-          input: { type: 'number', placeholder: 'e.g. 10' },
-          parse: (val) => parseInt(val, 10),
+          input: { type: 'number', placeholder: 'Whole number' },
           check: (val) => val === 10
             ? { correct: true, message: 'Correct! AES-128 consists of an initial AddRoundKey step followed by 10 rounds.' }
             : { correct: false, message: 'Incorrect. Remember: AES-128 uses 10 rounds, AES-192 uses 12, and AES-256 uses 14.' },
         },
         {
-          num: '4.2',
           title: 'Final Round Exception',
           bodyHtml: `<p class="ex-p">Which of the 4 transformation steps is <strong>omitted</strong> during the final round of AES?</p>`,
           input: {
@@ -433,15 +430,9 @@ export const aesTheory = {
             : { correct: false, message: 'Incorrect. Look closely at the round execution sequence above.' },
         },
         {
-          num: '4.3',
           title: 'S-Box Lookup',
           bodyHtml: `<p class="ex-p">Using the S-Box table above, what does byte <code>0x9A</code> map to? (Enter as 2 hex digits, e.g. <code>ab</code>)</p>`,
-          input: { type: 'hex', placeholder: 'e.g. b8' },
-          parse: (raw) => {
-            const clean = String(raw).trim().replace(/^0x/i, '');
-            if (!/^[0-9a-fA-F]{1,2}$/.test(clean)) return null;
-            return parseInt(clean, 16);
-          },
+          input: { type: 'hex', placeholder: '2 hex digits' },
           check: (val) => {
             const expected = SBOX[0x9a];
             return val === expected

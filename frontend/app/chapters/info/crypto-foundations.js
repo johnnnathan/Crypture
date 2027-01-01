@@ -5,7 +5,7 @@ export const cryptoFoundations = {
   num: '00',
   tag: 'Foundations',
   tagClass: 'foundations', // Make sure to add styling for .foundations if needed
-  title: '00 — Cryptographic Terminology & Notation',
+  title: 'Cryptographic Terminology & Notation',
   desc: 'Core definitions: Plaintext, Ciphertext, Keys, and the fundamental model of Symmetric Encryption.',
   concepts: ['Plaintext & Ciphertext', 'Symmetric Encryption', 'Basic Notation'],
   topbarTitle: 'Chapter 00 — Foundations',
@@ -72,7 +72,6 @@ export const cryptoFoundations = {
       title: 'Check Your Understanding',
       items: [
         {
-          num: '0.1',
           title: 'Encryption Inverse Property',
           bodyHtml: `<p class="ex-p">If Alice encrypts plaintext $P$ with key $K$ to get $C = E_K(P)$, what operation must Bob perform on $C$ to recover $P$?</p>`,
           input: { type: 'mc', options: [
@@ -85,7 +84,6 @@ export const cryptoFoundations = {
             : { correct: false, message: 'Not quite. Decryption D using key K is the inverse function of encryption E.' },
         },
         {
-          num: '0.2',
           title: 'Kerckhoffs\'s Principle',
           bodyHtml: `<p class="ex-p">According to Kerckhoffs's Principle, where does the security of a modern cipher reside?</p>`,
           input: { type: 'mc', options: [

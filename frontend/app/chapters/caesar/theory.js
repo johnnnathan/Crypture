@@ -1,5 +1,6 @@
 // chapters/caesar.js
-import { hex, parseDecByte } from '../../exercise-kit.js';
+import { esc } from '../../chapter-engine.js';
+import { parseDecByte } from '../../exercise-kit.js';
 
 export const caesarTheory = {
   id: 'caesar',
@@ -8,7 +9,7 @@ export const caesarTheory = {
   tagClass: 'caesar',
   title: 'Shift Ciphers — Caesar',
   desc: 'Modular arithmetic encryption and brute-force key search.',
-  concepts: ['Modular arithmetic', 'Brute-force', 'Kasiski test'],
+  concepts: ['Modular arithmetic', 'Brute-force', 'Known plaintext'],
   topbarTitle: 'Exercise 02 — Shift Ciphers',
 
   blocks: [
@@ -36,9 +37,9 @@ export const caesarTheory = {
           <div class="ex-demo-row"><span class="ex-demo-key">Ciphertext</span><span id="cae-demo-enc" class="ex-demo-val accent mono">—</span></div>
         </div>
         <div class="ex-table-wrap" style="margin-top:12px">
-          <div class="ex-table-label">Byte trace (first 8 chars)</div>
+          <div class="ex-table-label">Letter trace (first 8 characters, A = 0 … Z = 25)</div>
           <table class="ex-table">
-            <thead><tr><th>Plain hex</th><th>Char</th><th>Operation</th><th>Cipher hex</th><th>Char</th></tr></thead>
+            <thead><tr><th>Plain letter</th><th>Number</th><th>Operation</th><th>Cipher letter</th><th>Number</th></tr></thead>
             <tbody id="cae-demo-tbody"></tbody>
           </table>
         </div>`,
@@ -71,7 +72,7 @@ export const caesarTheory = {
               const shifted = ((code - 65 + k) % 26) + 65;
               rows += `<tr><td>${ch}</td><td>${code - 65}</td><td>+ ${k} mod 26</td><td>${String.fromCharCode(shifted)}</td><td>${shifted - 65}</td></tr>`;
             } else {
-              rows += `<tr><td>${ch}</td><td>-</td><td>unchanged</td><td>${ch}</td><td>-</td></tr>`;
+              rows += `<tr><td>${esc(ch)}</td><td>-</td><td>unchanged</td><td>${esc(ch)}</td><td>-</td></tr>`;
             }
           });
           container.querySelector('#cae-demo-tbody').innerHTML = rows;
@@ -88,7 +89,6 @@ export const caesarTheory = {
         (() => {
           const P = 'ATTACK', K = 3, ANS = 'DWWDFN';
           return {
-            num: '2.1',
             title: 'Encrypt a word',
             bodyHtml: `<p class="ex-p">Apply the Caesar cipher formula to encrypt the following:<br>
               <strong>Plaintext P = ${P}&nbsp; </strong><br>
@@ -96,16 +96,15 @@ export const caesarTheory = {
             hint: 'Compute the shift for each individual letter and then append to create the final answer.',
             input: { type: 'text', maxlength: 6 },
             inputLabel: 'C =',
-            parse: (raw) => raw, // exact string, case-sensitive like the original
+            parse: (raw) => raw.trim().toUpperCase() || null,
             check: (val) => val === ANS
-              ? { correct: true, message: `Caesar adds the key value to the plaintext byte with modular wrap-around.` }
-              : { correct: false, message: `Got ${val}. Formula: (${P} + ${K}) mod 26 = ${ANS} = ${hex(0)}.` },
+              ? { correct: true, message: `Correct! Each letter moves ${K} places forward, wrapping around after Z.` }
+              : { correct: false, message: `Incorrect. Shift each letter ${K} places forward: A becomes D, so the answer starts with D.` },
           };
         })(),
         {
-          num: '2.2',
           title: 'Brute-Force Key Recovery',
-          bodyHtml: `<p class="ex-p">An intercepted ciphertext byte is <strong>KHOOR</strong>. You know the plaintext is the string <strong>'HELLO'</strong>. Find the shift K that produces this encryption.</p>`,
+          bodyHtml: `<p class="ex-p">An intercepted ciphertext is <strong>KHOOR</strong>. You know the plaintext is the string <strong>'HELLO'</strong>. Find the shift K that produces this encryption.</p>`,
           input: { type: 'number', placeholder: '0–25', maxlength: 2, width: '70px' },
           inputLabel: 'K =',
           parse: (raw) => parseDecByte(raw),

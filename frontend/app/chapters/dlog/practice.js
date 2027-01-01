@@ -1,4 +1,5 @@
 import { p } from '../../chapter-engine.js';
+import { createDynamicExercise } from '../../exercise-kit.js';
 
 /**
  * Extended Modular Inverse Helper (Extended Euclidean Algorithm)
@@ -37,40 +38,6 @@ function modPow(base, exp, mod) {
   return Number(result);
 }
 
-/**
- * Helper to construct a dynamic, re-rollable exercise item
- */
-function createDynamicExercise({ num, title, generateData, hint, inputLabel }) {
-  let currentData = generateData();
-
-  return {
-    num,
-    title,
-    renderBody() {
-      return currentData.bodyHtml;
-    },
-    hint,
-    input: { type: 'text', maxlength: 12 },
-    inputLabel,
-    check: (val) => currentData.check(val),
-
-    reroll(cardContainer) {
-      currentData = generateData();
-      const bodyEl = cardContainer.querySelector('.ex-ex-body-content');
-      if (bodyEl) {
-        bodyEl.innerHTML = currentData.bodyHtml;
-      }
-      const inputEl = cardContainer.querySelector('input');
-      const feedbackEl = cardContainer.querySelector('.ex-feedback');
-      if (inputEl) inputEl.value = '';
-      if (feedbackEl) {
-        feedbackEl.className = 'ex-feedback';
-        feedbackEl.textContent = '';
-      }
-    }
-  };
-}
-
 export const dlogCryptanalysisPracticeChapter = {
   id: 'dlog-cryptanalysis-practice',
   num: '08.1',
@@ -93,7 +60,7 @@ export const dlogCryptanalysisPracticeChapter = {
       kind: 'text',
       heading: 'h2',
       title: 'Discrete Logarithm & Cryptanalysis Drills',
-      html: p('Work through each drill using randomized parameters. Click <strong>Re-roll</strong> on any card to generate a fresh instance.')
+      html: p('Work through each drill using randomized parameters. Click <strong>Randomize Values</strong> on any card to generate a fresh instance.')
     },
     {
       kind: 'exerciseGroup',
@@ -103,7 +70,6 @@ export const dlogCryptanalysisPracticeChapter = {
          * Drill 1: Optimal Baby-Step Bound m = ceil(sqrt(n))
          * ----------------------------------------------------------------- */
         createDynamicExercise({
-          num: 'P8.1',
           title: 'BSGS: Choosing the Step Bound m',
           hint: 'Compute m = ⌈√n⌉ (the smallest integer m such that m² ≥ n).',
           inputLabel: 'm =',
@@ -132,7 +98,6 @@ export const dlogCryptanalysisPracticeChapter = {
          * Drill 2: Giant-Step Multiplier g^(-m) mod p
          * ----------------------------------------------------------------- */
         createDynamicExercise({
-          num: 'P8.2',
           title: 'BSGS: Giant-Step Multiplier g⁻ᵐ mod p',
           hint: 'First compute $g^m \\bmod p$, then find its modular inverse modulo $p$ using the Extended Euclidean Algorithm.',
           inputLabel: 'g⁻ᵐ mod p =',
@@ -169,7 +134,6 @@ export const dlogCryptanalysisPracticeChapter = {
          * Drill 3: Solve Discrete Logarithm x = log_g(h) mod n
          * ----------------------------------------------------------------- */
         createDynamicExercise({
-          num: 'P8.3',
           title: 'BSGS: Recover Discrete Logarithm x',
           hint: 'Use $x = i \\cdot m + j$ with $m = \\lceil\\sqrt{n}\\rceil$: build baby steps $g^j \\bmod p$ for $j < m$, then step $h \\cdot (g^{-m})^i \\bmod p$.',
           inputLabel: 'x =',
@@ -206,7 +170,6 @@ export const dlogCryptanalysisPracticeChapter = {
          * Drill 4: Pohlig–Hellman CRT Recombination
          * ----------------------------------------------------------------- */
         createDynamicExercise({
-          num: 'P8.4',
           title: 'Pohlig–Hellman: CRT Reconstruction',
           hint: 'Find $x \\in [0, m_1 m_2 - 1]$ satisfying both $x \\equiv r_1 \\pmod{m_1}$ and $x \\equiv r_2 \\pmod{m_2}$.',
           inputLabel: 'x =',
@@ -241,7 +204,6 @@ export const dlogCryptanalysisPracticeChapter = {
          * Drill 5: Index Calculus Factor Base Relation
          * ----------------------------------------------------------------- */
         createDynamicExercise({
-          num: 'P8.5',
           title: 'Index Calculus: Factor Base Smoothness',
           hint: 'Factor the given number and count how many distinct primes from the factor base divide it.',
           inputLabel: 'Distinct Primes =',

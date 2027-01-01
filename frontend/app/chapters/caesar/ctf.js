@@ -66,7 +66,6 @@ export const caesarCtf = {
         title: 'Flag Submission',
         items: [
           {
-            num: '2.CTF',
             title: 'Break the Modified Vigenère Cipher',
             
             renderBody: () => {

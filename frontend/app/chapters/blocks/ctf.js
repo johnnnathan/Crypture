@@ -177,7 +177,6 @@ export const blockCiphersCTF = {
       title: 'Flag Submission',
       items: [
         {
-          num: '4.CTF',
           title: 'Recover the Plaintext Flag',
           bodyHtml: `
             <p class="ex-p">Decrypt the intercepted payload by exploiting the structural properties of PULC-256 and enter the recovered flag string below.</p>

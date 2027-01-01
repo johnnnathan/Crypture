@@ -1,39 +1,5 @@
-import { bin, hex, ascii, getRandomByte } from '../../exercise-kit.js';
+import { bin, createDynamicExercise, getRandomByte } from '../../exercise-kit.js';
 
-
-/**
- * Helper to construct a dynamic, re-rollable exercise item
- */
-function createDynamicExercise({ num, title, generateData, hint, inputLabel }) {
-  let currentData = generateData();
-
-  return {
-    num,
-    title,
-    renderBody() {
-      return currentData.bodyHtml;
-    },
-    hint,
-    input: { type: 'binary', maxlength: 8 },
-    inputLabel,
-    check: (val) => currentData.check(val),
-    
-    reroll(cardContainer) {
-      currentData = generateData();
-      const bodyEl = cardContainer.querySelector('.ex-ex-body-content');
-      if (bodyEl) {
-        bodyEl.innerHTML = currentData.bodyHtml;
-      }
-      const inputEl = cardContainer.querySelector('input');
-      const feedbackEl = cardContainer.querySelector('.ex-feedback');
-      if (inputEl) inputEl.value = '';
-      if (feedbackEl) {
-        feedbackEl.className = 'ex-feedback';
-        feedbackEl.textContent = '';
-      }
-    }
-  };
-}
 
 export const xorPractice = {
   id: 'xor-practice',
@@ -59,7 +25,7 @@ export const xorPractice = {
       title: 'Drills',
       items: [
         createDynamicExercise({
-          num: 'P1.1',
+          input: { type: 'binary', maxlength: 8 },
           title: 'Random Byte XOR Drill',
           hint: 'Work bit-by-bit from left to right. Outputs are 1 where bits differ.',
           inputLabel: 'A ⊕ B =',
@@ -82,7 +48,7 @@ export const xorPractice = {
         }),
 
         createDynamicExercise({
-          num: 'P1.2',
+          input: { type: 'binary', maxlength: 8 },
           title: 'Random Key Recovery Drill',
           hint: 'Remember the self-inverse property: K = P ⊕ C.',
           inputLabel: 'K =',
@@ -107,7 +73,7 @@ export const xorPractice = {
         }),
 
         createDynamicExercise({
-          num: 'P1.3',
+          input: { type: 'binary', maxlength: 8 },
           title: 'Key-Reuse Cancellation Drill',
           hint: 'Step 1: Compute C₁ ⊕ C₂ = P₁ ⊕ P₂. Step 2: XOR that result with P₁ to reveal P₂.',
           inputLabel: 'P₂ =',

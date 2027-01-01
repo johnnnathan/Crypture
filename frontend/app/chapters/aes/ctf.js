@@ -58,6 +58,8 @@ export const aesBitflipCtf = {
           <div class="ex-formula-block">
             <div style="font-size:12px; color:#94a3b8; margin-bottom:4px;">Ciphertext Output (Hex):</div>
             <textarea id="bf-ct-output" class="ex-hex-input" style="width:100%; height:70px; font-family:monospace;" readonly></textarea>
+            <div style="font-size:12px; color:#94a3b8; margin:8px 0 4px;">IV (Hex), used again when your ciphertext is checked:</div>
+            <div id="bf-iv-output" style="font-family:monospace; overflow-wrap:anywhere;">—</div>
           </div>
         </div>
       `,
@@ -70,6 +72,7 @@ export const aesBitflipCtf = {
           try {
             const res = encrypt_aes_bitflip(1337n, input.value);
             ctOut.value = res.ciphertext;
+            container.querySelector('#bf-iv-output').textContent = res.iv_hex;
           } catch (err) {
             alert('Encryption Error: ' + err);
           }
@@ -81,7 +84,6 @@ export const aesBitflipCtf = {
       title: '2. Flag Submission',
       items: [
         {
-          num: '4.BITFLIP',
           title: 'Submit Forged Ciphertext',
           bodyHtml: `<p class="ex-p">Submit your modified hex ciphertext. The engine will decrypt it using the session key and check if <code>admin=true</code> exists in the resulting plaintext.</p>`,
           
@@ -89,7 +91,7 @@ export const aesBitflipCtf = {
           input: { 
             type: 'text', 
             placeholder: 'Paste modified ciphertext hex here...', 
-            maxlength: 256 
+            maxlength: 1024 
           },
 
           parse: (raw) => raw.trim(),
@@ -101,7 +103,8 @@ export const aesBitflipCtf = {
 
             try {
               // Engine decrypts ct using target session state internally
-              const res = check_aes_bitflip(1337n, ct);
+              const { iv_hex } = encrypt_aes_bitflip(1337n, '');
+              const res = check_aes_bitflip(1337n, ct, iv_hex);
               return {
                 correct: res.correct,
                 message: res.message

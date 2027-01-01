@@ -24,7 +24,6 @@ export const blockCiphersPractice = {
       items: [
         // ── Question 1: Mode Recognition from Ciphertext ──────────────────
         {
-          num: '2.P1',
           title: 'Mode Identification from Ciphertext Output',
           bodyHtml: `
             <p class="ex-p">
@@ -65,7 +64,6 @@ export const blockCiphersPractice = {
 
         // ── Question 2: IV / Nonce Variance Across Trials ─────────────────
         {
-          num: '2.P2',
           title: 'Ciphertext Variance Across Encryption Trials',
           bodyHtml: `
             <p class="ex-p">
@@ -105,7 +103,6 @@ export const blockCiphersPractice = {
 
         // ── Question 3: Parallelization ───────────────────────────────────
         {
-          num: '2.P3',
           title: 'Parallel Processing Capability',
           bodyHtml: `
             <p class="ex-p">
@@ -140,7 +137,6 @@ export const blockCiphersPractice = {
 
         // ── Question 4: Feistel Network Architecture ──────────────────────
         {
-          num: '2.P4',
           title: 'Block Cipher Architecture (DES & Feistel Networks)',
           bodyHtml: `
             <p class="ex-p">
@@ -175,7 +171,6 @@ export const blockCiphersPractice = {
 
         // ── Question 5: Meet-in-the-Middle Attack ─────────────────────────
         {
-          num: '2.P5',
           title: 'Double-DES Vulnerability',
           bodyHtml: `
             <p class="ex-p">

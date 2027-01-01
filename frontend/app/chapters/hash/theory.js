@@ -50,8 +50,16 @@ function rotr(x, n) {
   return (x >>> n) | (x << (32 - n));
 }
 
-function rotl(x, n) {
-  return (x << n) | (x >>> (32 - n));
+// Message schedule for the one-block message "abc": the padded block is the
+// text, a 1 bit, zeros, and the length in bits (24). Words 16 to 63 follow.
+function messageScheduleAbc() {
+  const w = [0x61626380, ...Array(14).fill(0), 24];
+  for (let i = 16; i < 64; i++) {
+    const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+    const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+    w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+  }
+  return w;
 }
 
 // ── SHA-256 Core Step Functions ───────────────────────────────────────────
@@ -97,7 +105,7 @@ export const hashTheory = {
   num: '05.1',
   tag: 'Theory',
   tagClass: 'hash',
-  title: '05 — Cryptographic Hash Functions',
+  title: 'Cryptographic Hash Functions',
   desc: 'An exploration of cryptographic hash functions: properties, Merkle–Damgård construction, collision resistance, and the inner mechanics of MD5 and SHA-256.',
   concepts: [
     'One-Way Functions & Preimage Resistance',
@@ -157,8 +165,8 @@ export const hashTheory = {
       title: 'Collision Complexity (Birthday Bound)',
       lines: [
         'Digest length in bits:    n',
-        'Preimage Attack Search:   2ⁿ operations',
-        'Collision Attack Search:  2ⁿ/² operations',
+        'Preimage Attack Search:   2<sup>n</sup> operations',
+        'Collision Attack Search:  2<sup>n/2</sup> operations',
       ],
       note: 'For a 128-bit hash like MD5, finding a collision requires only roughly 2⁶⁴ operations—a threshold easily surpassed by modern parallel hardware.',
     },
@@ -235,7 +243,7 @@ export const hashTheory = {
     {
       kind: 'custom',
       title: 'Interactive SHA-256 Round Visualizer',
-      desc: 'Step through the 64 compression rounds of SHA-256 for a single message block. Observe how the 8 internal registers (A–H) mutate under bitwise rotations, Ch (Choose), and Maj (Majority) functions.',
+      desc: 'Step through the 64 compression rounds of SHA-256 for the message "abc", which fits in a single padded block. Observe how the 8 internal registers (A–H) mutate under bitwise rotations, Ch (Choose), and Maj (Majority) functions.',
       html: `
         <style>
           .hash-sim-wrap { display: flex; flex-direction: column; gap: 14px; }
@@ -249,7 +257,7 @@ export const hashTheory = {
             border-radius: 4px; font-family: monospace; font-size: 0.85rem; color: var(--accent-color, #4da6ff);
             font-weight: 600;
           }
-          #hash-step-note { font-size: 0.85rem; color: #a0a0a0; min-height: 1.4em; margin-top: 4px; }
+          #hash-step-note { font-size: 0.85rem; color: #a0a0a0; min-height: 1.4em; margin-top: 4px; overflow-wrap: anywhere; }
         </style>
         <div class="hash-sim-wrap">
           <div class="hash-sim-controls">
@@ -268,13 +276,17 @@ export const hashTheory = {
         let currentRound = 0;
         let state = [...SHA256_H0];
         
-        // Mock message schedule (64 x 32-bit words derived for "abc")
-        const W = Array.from({ length: 64 }, (_, i) => (0x61626300 + i) >>> 0);
+        const W = messageScheduleAbc();
 
         function draw(note) {
           const labels = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
           grid.innerHTML = renderRegisterGrid(state, labels);
           if (note) stepNote.textContent = note;
+        }
+
+        function finalNote() {
+          const digest = state.map((word, i) => hex8(word + SHA256_H0[i])).join('');
+          return `Completed all 64 rounds. Adding H₀..H₇ to the registers gives SHA-256("abc") = ${digest}.`;
         }
 
         function step() {
@@ -284,7 +296,8 @@ export const hashTheory = {
           }
           state = sha256CompressStep(state, W, currentRound);
           currentRound++;
-          draw(`Applied SHA-256 Compression Round ${currentRound}/64 with K[${currentRound - 1}] = 0x${hex8(SHA256_K[currentRound - 1])}.`);
+          draw(currentRound === 64 ? finalNote()
+            : `Applied SHA-256 Compression Round ${currentRound}/64 with K[${currentRound - 1}] = 0x${hex8(SHA256_K[currentRound - 1])}.`);
         }
 
         container.querySelector('#hash-btn-step').addEventListener('click', step);
@@ -293,7 +306,7 @@ export const hashTheory = {
             state = sha256CompressStep(state, W, currentRound);
             currentRound++;
           }
-          draw('Completed all 64 rounds. Final state ready for addition to IV.');
+          draw(finalNote());
         });
         container.querySelector('#hash-btn-reset').addEventListener('click', () => {
           currentRound = 0;
@@ -311,17 +324,14 @@ export const hashTheory = {
       title: 'Check Your Understanding',
       items: [
         {
-          num: '5.1',
           title: 'SHA-256 Digest Length',
           bodyHtml: `<p class="ex-p">What is the output length of a <strong>SHA-256</strong> digest in bits?</p>`,
-          input: { type: 'number', placeholder: 'e.g. 256' },
-          parse: (val) => parseInt(val, 10),
+          input: { type: 'number', placeholder: 'Number of bits' },
           check: (val) => val === 256
             ? { correct: true, message: 'Correct! SHA-256 outputs exactly 256 bits (32 bytes).' }
             : { correct: false, message: 'Incorrect. Remember: SHA-256 produces a 256-bit hash, whereas MD5 produces 128 bits.' },
         },
         {
-          num: '5.2',
           title: 'Hash Property Identification',
           bodyHtml: `<p class="ex-p">Which security property specifies that it should be practically impossible to find <em>any two distinct inputs</em> $M_1 \\neq M_2$ that yield the exact same digest?</p>`,
           input: {
@@ -335,10 +345,9 @@ export const hashTheory = {
           },
           check: (val) => val === 'collision'
             ? { correct: true, message: 'Correct! Collision Resistance ensures no two arbitrary inputs share a common hash.' }
-            : { correct: false, message: 'Incorrect. Finding *any* arbitrary pair of colliding inputs is governed by Collision Resistance.' },
+            : { correct: false, message: 'Incorrect. Finding any arbitrary pair of colliding inputs is governed by Collision Resistance.' },
         },
         {
-          num: '5.3',
           title: 'Constant Derivation',
           bodyHtml: `<p class="ex-p">From what mathematical sequence are the round constants ($K$) of SHA-256 derived?</p>`,
           input: {

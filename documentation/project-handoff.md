@@ -77,9 +77,9 @@ These are ordered suggestions, not a committed roadmap. Validate the referenced 
 
 ### 5. Strengthen testing and repeatable builds
 
-**Observed:** [`tools/test_engine.sh`](../tools/test_engine.sh) runs only circuit-engine tests. [Rust CI](../.github/workflows/rust.yml) runs those and the challenge-engine Rust tests; the separate [browser CI workflow](../.github/workflows/server_test.yml) builds bundles and runs Playwright. [`test_python_challenges.py`](../tools/test_python_challenges.py) covers the Python registry, bridge, RSA challenge, and unknown challenges, and also runs in the browser workflow. The existing Python example challenge is not an automated Python test suite. Browser tests simulate the Python runtime in some cases and do not cover every lesson.
+**Observed:** [`tools/test_engine.sh`](../tools/test_engine.sh) runs only circuit-engine tests. [Rust CI](../.github/workflows/rust.yml) runs those and the challenge-engine Rust tests; the separate [browser CI workflow](../.github/workflows/server_test.yml) builds bundles and runs Playwright. [`test_python_challenges.py`](../tools/test_python_challenges.py) covers the Python registry, bridge, RSA challenge, and unknown challenges, and also runs in the browser workflow. The existing Python example challenge is not an automated Python test suite. Browser tests solve every challenge, drill, and fixed calculation question from its page, and load the real Python engine for the RSA challenge; the failure and retry tests use a simulated runtime.
 
-**Suggested work:** Extend the Python challenge tests to the other challenges and their response shapes. Add a real-Pyodide integration smoke test where the environment permits, and retain deterministic mock-based tests for failure and retry paths. Add a small number of full learner journeys and operation-specific browser regressions rather than only testing the landing page. Report network-dependent or skipped tests explicitly.
+**Suggested work:** Extend the Python challenge tests to the other challenges and their response shapes. Retain deterministic mock-based tests for failure and retry paths. Add a small number of full learner journeys and operation-specific browser regressions rather than only testing the landing page. Report network-dependent or skipped tests explicitly.
 
 ### 6. Improve accessibility, portability, and authoring
 

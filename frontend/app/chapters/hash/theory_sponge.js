@@ -3,7 +3,7 @@ export const spongeTheory = {
   num: '05.2',
   tag: 'Theory',
   tagClass: 'hash',
-  title: '05.2 — Sponge Functions & SHA-3',
+  title: 'Sponge Functions & SHA-3',
   desc: 'An exploration of permutation-based hashing, the sponge construction (absorbing and squeezing phases), Keccak, and Extendable Output Functions (XOFs).',
   concepts: [
     'Sponge Construction (Absorb & Squeezing)',
@@ -105,17 +105,14 @@ export const spongeTheory = {
       title: 'Check Your Understanding',
       items: [
         {
-          num: '5.2.1',
           title: 'Sponge Security Level',
           bodyHtml: `<p class="ex-p">If a sponge function uses a capacity $c = 512$ bits, what is its maximum generic security against collision attacks (in bits)?</p>`,
-          input: { type: 'number', placeholder: 'e.g. 256' },
-          parse: (val) => parseInt(val, 10),
+          input: { type: 'number', placeholder: 'Number of bits' },
           check: (val) => val === 256
             ? { correct: true, message: 'Correct! Generic collision security of a sponge is capped at c / 2 = 256 bits.' }
             : { correct: false, message: 'Incorrect. Collision security bound for capacity c is min(c / 2, n / 2).' },
         },
         {
-          num: '5.2.2',
           title: 'Sponge Terminology',
           bodyHtml: `<p class="ex-p">What is the parameter $r$ called in a sponge construction?</p>`,
           input: {
@@ -132,7 +129,6 @@ export const spongeTheory = {
             : { correct: false, message: 'Incorrect. $r$ represents the Rate, while $c$ represents the Capacity.' },
         },
         {
-          num: '5.2.3',
           title: 'XOF Definition',
           bodyHtml: `<p class="ex-p">What does <strong>XOF</strong> stand for in modern hashing standards like SHAKE128?</p>`,
           input: {

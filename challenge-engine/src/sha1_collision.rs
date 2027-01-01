@@ -179,3 +179,20 @@ pub fn compute_sha1_oracle(hex_input: &str) -> String {
         Err(_) => "Error: Invalid Hex Input".into(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extending_the_collision_is_accepted() {
+        let challenge = ChallengeStruct::generate(1337);
+        let a = format!("{}{}{}", challenge.s_hex, challenge.m_hex, challenge.ma_hex);
+        let b = format!("{}{}{}", challenge.s_hex, challenge.m_prime_hex, challenge.ma_hex);
+
+        assert_ne!(a, b);
+        let result = challenge.validate_pair(&a, &b);
+        assert!(result.correct, "{}", result.message);
+        assert!(!challenge.validate_pair(&a, &a).correct);
+    }
+}
